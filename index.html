@@ -1005,7 +1005,7 @@ function renderGuide() {
   ];
   $('#p-guide').innerHTML = `<div class="card"><div class="card-h"><h2>Trang này có gì</h2></div><div class="gloss">${G.map(([a, b]) => `<div><b>${a}</b><p>${b}</p></div>`).join('')}</div></div>
     <div class="card"><div class="card-h"><h2>Thuật ngữ</h2></div><div class="gloss">${T.map(([a, b]) => `<div><b>${a}</b><p>${b}</p></div>`).join('')}</div></div>
-    <div class="card"><div class="card-h"><h2>Dữ liệu được lưu ở đâu</h2></div><p style="margin:0;color:var(--ink-2)">Mọi dữ liệu nằm trong Google Sheets của nhóm (các sheet Tasks, User Story, Nghiệm thu, Lỗi, Rủi ro, Burndown, Log, Tổng hợp). Website chỉ đọc và ghi vào đó qua Apps Script, nên Sheets luôn khớp với web; trang tự tải lại dữ liệu mới mỗi 30 giây. Giảng viên mở Google Sheets (hoặc kết nối từ Excel) để xem số liệu và nhật ký mà không cần ai nhập tay.</p></div>`;
+    <div class="card"><div class="card-h"><h2>Dữ liệu được lưu ở đâu</h2></div><p style="margin:0;color:var(--ink-2)">Mọi dữ liệu nằm trong Google Sheets của nhóm, trình bày đúng mẫu file Excel đã duyệt (User Story, Product Backlog, Sprint Planning 1–5, Sprint Backlog, Burndown Chart, Risk Log - Issue Tracker, Sprint Retrospective) cùng sheet Log ghi mọi thao tác. Mỗi lần ai đó cập nhật trên web, Apps Script ghi ngay vào các sheet đó: trạng thái và giờ đã làm ở Sprint Backlog, trạng thái story ở Product Backlog, giờ còn lại thực tế ở Burndown Chart, lỗi ở Issue Tracker. Trang tự tải lại dữ liệu mới mỗi 30 giây. Giảng viên mở Google Sheets (hoặc kết nối từ Excel) để xem mà không cần ai nhập tay.</p></div>`;
 }
 
 /* ---------- project settings ---------- */

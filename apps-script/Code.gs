@@ -9,8 +9,8 @@
 
 const TZ = 'Asia/Ho_Chi_Minh';
 const SH = {
-  TASKS: 'Tasks', STORIES: 'User Story', ACC: 'Nghiệm thu', ISSUES: 'Lỗi', RISKS: 'Rủi ro',
-  BURN: 'Burndown', LOG: 'Log', MEMBERS: 'Thành viên', SETTINGS: 'Cài đặt', SUMMARY: 'Tổng hợp',
+  TASKS: 'Tasks', STORIES: 'Trạng thái Story', ACC: 'Nghiệm thu', ISSUES: 'Lỗi', RISKS: 'Rủi ro',
+  BURN: 'Burndown', LOG: 'Log', MEMBERS: 'Thành viên', SETTINGS: 'Cài đặt',
 };
 const COLS = {
   TASKS: ['ID', 'Sprint', 'User Story', 'Tên việc', 'Loại', 'Người phụ trách', 'Giờ ước tính', 'Giờ đã làm',
@@ -61,6 +61,7 @@ function doPost(e) {
   try {
     const out = handle_(req) || {};
     if (out.ok === false) return json_(out);
+    if (req.action !== 'ai' && req.action !== 'login') syncReportSafe_();
     SpreadsheetApp.flush();
     return json_(Object.assign({ ok: true, data: req.action === 'ai' ? undefined : buildData_() }, out));
   } catch (err) {
@@ -547,6 +548,7 @@ function deleteBurndown_(me, sprint, day) {
 function ghiBurndownHangNgay() {
   const st = readSettings_();
   autoBurn_(st.activeSprint, 'Tự động (hằng ngày)');
+  syncReportSafe_();
 }
 
 /* =========================================================
@@ -604,7 +606,7 @@ function onOpen() {
     .addItem('Đặt / đổi PIN cho một thành viên', 'menuSetPin')
     .addItem('Ghi Burndown hôm nay', 'ghiBurndownHangNgay')
     .addItem('Cập nhật cột trạng thái User Story', 'capNhatTrangThaiStory')
-    .addItem('Dựng lại sheet Tổng hợp', 'dungLaiTongHop')
+    .addItem('Đồng bộ lại các sheet theo mẫu Excel', 'dongBoBaoCao')
     .addToUi();
 }
 function capNhatTrangThaiStory() { recomputeStories_(); }
@@ -630,6 +632,7 @@ function menuSetPin() {
  * ========================================================= */
 function setup() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
+  prepareReport_(ss);
   ss.setSpreadsheetTimeZone(TZ);
   const props = PropertiesService.getScriptProperties();
   props.setProperty('SHEET_ID', ss.getId());
@@ -693,10 +696,9 @@ function setup() {
   make(SH.BURN, COLS.BURN, burnRows, [60, 70, 100, 100, 90, 150, 140], ['Ngày', 'Ghi lúc']);
   make(SH.LOG, COLS.LOG, [[nowText_(), Session.getActiveUser().getEmail() || 'Chủ sheet', 'Khởi tạo', '', '', '', 'Chuyển dữ liệu từ trang Scrum Board trên claude.ai sang Google Sheets']],
     [150, 160, 140, 70, 160, 160, 360], ['Thời gian']);
-  buildSummary_(ss);
   // Xóa "Sheet1"/"Trang tính1" trống mặc định
   ss.getSheets().forEach(sh => {
-    if (Object.keys(SH).map(k => SH[k]).indexOf(sh.getName()) < 0 && sh.getLastRow() === 0 && ss.getSheets().length > 1) ss.deleteSheet(sh);
+    if (Object.keys(SH).map(k => SH[k]).concat(Object.keys(RP).map(k => RP[k])).indexOf(sh.getName()) < 0 && !/^Sprint Planning /.test(sh.getName()) && sh.getLastRow() === 0 && ss.getSheets().length > 1) ss.deleteSheet(sh);
   });
   // PIN ngẫu nhiên cho thành viên chưa có PIN
   const lines = [];
@@ -713,66 +715,265 @@ function setup() {
     ScriptApp.newTrigger('ghiBurndownHangNgay').timeBased().atHour(23).everyDays(1).inTimezone(TZ).create();
   }
   recomputeStories_();
+  const rep = prepareReport_(ss) && syncReport_(true);
   console.log('Đã dựng xong Google Sheet.');
+  console.log(rep ? 'Đã ghi dữ liệu web vào các sheet theo mẫu Excel đã duyệt (Product Backlog, Sprint Planning, Sprint Backlog, Burndown Chart, Issue Tracker).'
+    : 'CHƯA CÓ SHEET THEO MẪU EXCEL: vào File → Nhập → Tải lên → chọn file Excel đã duyệt → "Chèn (các) trang tính mới" → Nhập dữ liệu, rồi chạy lại setup.');
   console.log(lines.length ? 'PIN MỚI (gửi riêng từng người, PIN không lưu trong sheet):\n' + lines.join('\n') : 'Mọi thành viên đã có PIN.');
 }
 
-/* Menu: dựng lại sheet Tổng hợp (dùng khi sheet bị lỗi công thức hoặc lỡ tay sửa) */
-function dungLaiTongHop() {
-  const ss = SpreadsheetApp.getActiveSpreadsheet();
-  const sh = ss.getSheetByName(SH.SUMMARY);
-  if (sh) sh.getRange(1, 1, sh.getMaxRows(), sh.getMaxColumns()).clear();
-  buildSummary_(ss, true);
-  console.log('Đã dựng lại sheet Tổng hợp.');
+/* =========================================================
+ *  ĐỒNG BỘ VÀO CÁC SHEET THEO MẪU FILE EXCEL ĐÃ DUYỆT
+ *  (Product Backlog, Sprint Planning 1–5, Sprint Backlog, Burndown Chart, Risk Log - Issue Tracker)
+ *  Các sheet này được nhập nguyên từ file Excel (File → Nhập). Script chỉ ghi vào ô dữ liệu,
+ *  giữ nguyên tiêu đề, ô gộp, màu, công thức tổng và biểu đồ. Chạy sau mỗi thao tác trên web.
+ * ========================================================= */
+const RP = {
+  GUIDE: 'Hướng dẫn đọc', US: 'User Story', PB: 'Product Backlog', PLAN: 'Sprint Planning ', SB: 'Sprint Backlog',
+  BD: 'Burndown Chart', RISK: 'Risk Log - Issue Tracker', RETRO: 'Sprint Retrospective',
+};
+const SB_LABEL = { todo: 'To Do', doing: 'In Progress', done: 'Done' };
+
+function hasReport_(ss) { return !!(ss.getSheetByName(RP.SB) && ss.getSheetByName(RP.PB)); }
+
+function syncReportSafe_(force) {
+  try { return syncReport_(force); } catch (e) { console.log('Chưa đồng bộ được sheet báo cáo: ' + (e && e.stack || e)); return false; }
 }
 
-function formulaSep_(sh) {
-  const c = sh.getRange(1, 10);
+/** Menu: ghi lại toàn bộ dữ liệu web vào các sheet báo cáo (dùng khi lỡ tay sửa sheet). */
+function dongBoBaoCao() {
+  const ok = syncReport_(true);
+  console.log(ok ? 'Đã đồng bộ các sheet theo mẫu Excel.' : 'Chưa có các sheet của file Excel. Vào File → Nhập → Tải lên file Excel → Chèn (các) trang tính mới.');
+}
+
+function syncReport_(force) {
+  const ss = ss_();
+  if (!hasReport_(ss)) return false;
+  const props = PropertiesService.getScriptProperties();
+  const sep = formulaSep_();
+  const tasks = readTasks_(), st = readSettings_(), issues = readIssues_(), burn = readBurndown_();
+  const meta = storyMeta_();
+  const order = {}; meta.list.forEach((s, i) => { order[s.id] = i; });
+  const sorted = tasks.slice().sort((a, b) => ((order[a.us] === undefined ? 999 : order[a.us]) - (order[b.us] === undefined ? 999 : order[b.us])) ||
+    (a.order - b.order) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  // Dấu vân tay: phần nào không đổi thì bỏ qua cho nhanh
+  const fp = (k, obj) => {
+    const h = JSON.stringify(obj);
+    if (!force && props.getProperty('RP_' + k) === h) return false;
+    props.setProperty('RP_' + k, h); return true;
+  };
+  const taskKey = sorted.map(t => [t.id, t.sprint, t.us, t.name, t.type, t.assignee, t.est, t.done, t.status, t.note]);
+  const usSh = ss.getSheetByName(RP.US);
+  const usRow = {};
+  if (usSh) usSh.getDataRange().getValues().forEach((r, i) => { const id = String(r[3]).trim(); if (/^US-\d+$/.test(id)) usRow[id] = i + 1; });
+  if (fp('plan', taskKey)) {
+    for (let n = 1; n <= 5; n++) {
+      const sh = ss.getSheetByName(RP.PLAN + n);
+      if (sh) syncPlan_(sh, sorted.filter(t => t.sprint === n), meta.map, usRow, sep);
+    }
+  }
+  if (fp('sb', [st.activeSprint, taskKey])) syncSprintBacklog_(ss.getSheetByName(RP.SB), st.activeSprint, sorted.filter(t => t.sprint === st.activeSprint), meta.map, sep);
+  const usStatus = {};
+  meta.list.forEach(s => {
+    const ts = tasks.filter(t => t.us === s.id);
+    usStatus[s.id] = !ts.length ? 'Chưa bắt đầu' : ts.every(t => t.status === 'done') ? 'Hoàn thành'
+      : ts.some(t => t.status !== 'todo' || t.done > 0) ? 'Đang thực hiện' : 'Chưa bắt đầu';
+  });
+  if (fp('pb', [usStatus, st.projectStart])) syncProductBacklog_(ss.getSheetByName(RP.PB), usStatus, st);
+  if (fp('bd', burn)) syncBurndownChart_(ss.getSheetByName(RP.BD), burn, ss, sep);
+  if (fp('iss', issues.map(i => [i.code, i.title, i.us, i.sprint, i.severity, i.status, i.owner, i.reporter, i.reported, i.resolved, i.fix]))) {
+    const sh = ss.getSheetByName(RP.RISK);
+    if (sh) syncIssueTracker_(sh, issues);
+  }
+  return true;
+}
+
+/** Sheets tiếng Việt ngăn cách đối số công thức bằng dấu ; còn tiếng Anh dùng dấu , nên thử một lần rồi nhớ lại. */
+function formulaSep_() {
+  const props = PropertiesService.getScriptProperties();
+  const saved = props.getProperty('FORMULA_SEP');
+  if (saved) return saved;
+  const c = sheet_(SH.SETTINGS).getRange(1, 10);
   c.setFormula('=SUM(1,2)');
   SpreadsheetApp.flush();
-  const ok = c.getValue() === 3;
+  const sep = c.getValue() === 3 ? ',' : ';';
   c.clearContent();
-  return ok ? ',' : ';';
+  props.setProperty('FORMULA_SEP', sep);
+  return sep;
+}
+function fx_(f, sep) { return sep === ',' ? f : f.replace(/,/g, sep); }
+
+function storyMeta_() {
+  const list = readRows_(SH.STORIES).map(r => ({ id: String(r['Mã US']), title: String(r['Tên User Story']), prio: String(r['MoSCoW']), sprint: +r['Sprint'] || 0 }))
+    .filter(s => s.id);
+  const map = {}; list.forEach(s => { map[s.id] = s; });
+  return { list: list, map: map };
 }
 
-function buildSummary_(ss, force) {
-  let sh = ss.getSheetByName(SH.SUMMARY);
-  if (sh && sh.getLastRow() > 0 && !force) return;
-  if (!sh) sh = ss.insertSheet(SH.SUMMARY, 0);
-  const L = c => String.fromCharCode(65 + COLS.TASKS.indexOf(c));
-  const sp = L('Sprint'), stt = L('Trạng thái'), est = L('Giờ ước tính'), dh = L('Giờ tính tiến độ'), who = L('Người phụ trách');
-  const T = "'" + SH.TASKS + "'!";
-  const rows = [['TỔNG HỢP THEO SPRINT (tự tính từ sheet Tasks)', '', '', '', '', '', '', ''],
-    ['Sprint', 'Bắt đầu', 'Kết thúc', 'Số task', 'Task xong', 'Giờ ước tính', 'Giờ đã tính', '% hoàn thành']];
-  for (let n = 1; n <= 5; n++) {
-    const r = rows.length + 1;
-    rows.push([n, "=IF(ISNUMBER('" + SH.SETTINGS + "'!$B$3),'" + SH.SETTINGS + "'!$B$3,DATEVALUE('" + SH.SETTINGS + "'!$B$3))+(A" + r + '-1)*14', '=B' + r + '+13',
-      '=COUNTIF(' + T + sp + ':' + sp + ',A' + r + ')', '=COUNTIFS(' + T + sp + ':' + sp + ',A' + r + ',' + T + stt + ':' + stt + ',"Hoàn thành")',
-      '=SUMIF(' + T + sp + ':' + sp + ',A' + r + ',' + T + est + ':' + est + ')', '=SUMIF(' + T + sp + ':' + sp + ',A' + r + ',' + T + dh + ':' + dh + ')',
-      '=IFERROR(G' + r + '/F' + r + ',0)']);
+/**
+ * Ghi lại một bảng task có nhóm theo User Story (ô gộp theo story).
+ * top: dòng task đầu tiên, bottom: dòng TỔNG. Nếu số task đổi thì chèn/xóa dòng ở GIỮA bảng
+ * để các công thức tổng và ô gộp phía dưới tự giãn theo.
+ */
+function writeTaskTable_(sh, top, bottom, rows, merges, opt) {
+  const n = Math.max(1, rows.length);
+  if (!rows.length) rows = [new Array(opt.ncols).fill('')];
+  const cur = bottom - top;
+  const v = sh.getRange(top, 1, Math.max(1, cur), opt.ncols).getValues();
+  let lastUs = '';
+  const curKeys = v.map(r => { if (String(r[opt.usCol - 1]).trim()) lastUs = String(r[opt.usCol - 1]).trim(); return lastUs + '|' + String(r[opt.idCol - 1]).trim(); });
+  lastUs = '';
+  const newKeys = rows.map(r => { if (String(r[opt.usCol - 1]).trim()) lastUs = String(r[opt.usCol - 1]).trim(); return lastUs + '|' + String(r[opt.idCol - 1]).trim(); });
+  const conv = r => r.map(x => typeof x === 'string' && x[0] === '=' ? fx_(x, opt.sep) : x);
+  if (cur === n && curKeys.join() === newKeys.join()) {
+    // Cùng danh sách task: chỉ ghi các cột của task, không đụng ô gộp
+    sh.getRange(top, opt.idCol, n, opt.ncols - opt.idCol + 1).setValues(rows.map(r => conv(r.slice(opt.idCol - 1))));
+    return top + n;
   }
-  const tr = rows.length + 1;
-  rows.push(['Tổng', '', '', '=SUM(D3:D7)', '=SUM(E3:E7)', '=SUM(F3:F7)', '=SUM(G3:G7)', '=IFERROR(G' + tr + '/F' + tr + ',0)']);
-  rows.push(['', '', '', '', '', '', '', '']);
-  rows.push(['THEO THÀNH VIÊN', '', '', '', '', '', '', '']);
-  rows.push(['Thành viên', 'Vai trò', '', 'Số task', 'Task xong', 'Giờ ước tính', 'Giờ đã tính', '% hoàn thành']);
-  readMembers_().forEach(m => {
-    const r = rows.length + 1;
-    rows.push([m.name, m.role, '', '=COUNTIF(' + T + who + ':' + who + ',A' + r + ')',
-      '=COUNTIFS(' + T + who + ':' + who + ',A' + r + ',' + T + stt + ':' + stt + ',"Hoàn thành")',
-      '=SUMIF(' + T + who + ':' + who + ',A' + r + ',' + T + est + ':' + est + ')', '=SUMIF(' + T + who + ':' + who + ',A' + r + ',' + T + dh + ':' + dh + ')',
-      '=IFERROR(G' + r + '/F' + r + ',0)']);
+  if (n > cur) sh.insertRowsAfter(top, n - cur);
+  if (n < cur) sh.deleteRows(top + 1, cur - n);
+  const rg = sh.getRange(top, 1, n, opt.ncols);
+  rg.breakApart();
+  rg.setValues(rows.map(conv));
+  merges.forEach(m => { if (m[2] > 1) sh.getRange(m[0], m[1], m[2], 1).merge(); });
+  return top + n;
+}
+
+function groupsOf_(list) {
+  const out = [];
+  list.forEach(t => { const g = out[out.length - 1]; if (g && g.us === t.us) g.tasks.push(t); else out.push({ us: t.us, tasks: [t] }); });
+  return out;
+}
+
+function syncPlan_(sh, list, smap, usRow, sep) {
+  const v = sh.getDataRange().getValues();
+  const hdr = v.findIndex(r => String(r[5]).trim() === 'Task ID');
+  if (hdr < 0) return;
+  let tot = -1;
+  for (let i = hdr + 1; i < v.length; i++) if (String(v[i][0]).trim().toUpperCase() === 'TỔNG') { tot = i; break; }
+  if (tot < 0) return;
+  const top = hdr + 2, rows = [], merges = [];
+  groupsOf_(list).forEach(g => {
+    const s = smap[g.us] || { title: '', prio: '' };
+    const start = top + rows.length;
+    g.tasks.forEach((t, k) => {
+      const ur = usRow[g.us];
+      rows.push([k ? '' : g.us, k ? '' : s.title, k ? '' : s.prio, k || !ur ? '' : "='User Story'!F" + ur, k || !ur ? '' : "='User Story'!G" + ur,
+        t.id, t.name, t.type, t.assignee, t.est]);
+    });
+    [1, 2, 3, 4, 5].forEach(c => merges.push([start, c, g.tasks.length]));
   });
-  // Sheets tiếng Việt ngăn cách đối số bằng dấu ; còn tiếng Anh dùng dấu , nên thử trước để biết dùng dấu nào
-  const sep = formulaSep_(sh);
-  sh.getRange(1, 1, rows.length, 8).setValues(rows.map(row => row.map(x => typeof x === 'string' && x[0] === '=' ? '' : x)));
-  rows.forEach((row, i) => row.forEach((x, j) => { if (typeof x === 'string' && x[0] === '=') sh.getRange(i + 1, j + 1).setFormula(sep === ',' ? x : x.replace(/,/g, ';')); }));
-  sh.getRange('A1').setFontWeight('bold').setFontSize(13);
-  sh.getRange('A10').setFontWeight('bold').setFontSize(13);
-  [2, 11].forEach(r => sh.getRange(r, 1, 1, 8).setFontWeight('bold').setBackground('#14213D').setFontColor('#FFFFFF'));
-  sh.getRange('B3:C7').setNumberFormat('dd/mm/yyyy');
-  sh.getRange('H3:H8').setNumberFormat('0%');
-  sh.getRange(12, 8, Math.max(1, rows.length - 11), 1).setNumberFormat('0%');
-  sh.getRange('A8:H8').setFontWeight('bold');
-  sh.setColumnWidth(1, 200);
+  writeTaskTable_(sh, top, tot + 1, rows, merges, { ncols: 10, idCol: 6, usCol: 1, sep: sep });
+}
+
+function syncSprintBacklog_(sh, n, list, smap, sep) {
+  if (!sh) return;
+  const v = sh.getDataRange().getValues();
+  const hdr = v.findIndex(r => String(r[3]).trim() === 'Task ID');
+  if (hdr < 0) return;
+  let tot = -1;
+  for (let i = hdr + 1; i < v.length; i++) if (/^TỔNG SPRINT/i.test(String(v[i][0]).trim())) { tot = i; break; }
+  if (tot < 0) return;
+  const top = hdr + 2, rows = [], merges = [];
+  groupsOf_(list).forEach(g => {
+    const s = smap[g.us] || { title: '' };
+    const start = top + rows.length;
+    g.tasks.forEach((t, k) => {
+      const r = top + rows.length;
+      rows.push([rows.length ? '' : 'Sprint ' + n, k ? '' : g.us, k ? '' : s.title, t.id, t.name, t.type, t.assignee, t.est, t.done,
+        '=MAX(0,H' + r + '-I' + r + ')', SB_LABEL[t.status] || 'To Do', t.note]);
+    });
+    merges.push([start, 2, g.tasks.length], [start, 3, g.tasks.length]);
+  });
+  merges.push([top, 1, rows.length]);
+  const end = writeTaskTable_(sh, top, tot + 1, rows, merges, { ncols: 12, idCol: 4, usCol: 2, sep: sep });
+  sh.getRange(end, 1).setValue('TỔNG SPRINT ' + n);
+  const a4 = String(v[3][0]);
+  if (/Sprint hiện tại: Sprint \d+/.test(a4)) sh.getRange(4, 1).setValue(a4.replace(/Sprint hiện tại: Sprint \d+/, 'Sprint hiện tại: Sprint ' + n));
+}
+
+function syncProductBacklog_(sh, usStatus, st) {
+  if (!sh) return;
+  const v = sh.getDataRange().getValues();
+  v.forEach((r, i) => {
+    const id = String(r[3]).trim();
+    if (usStatus[id] && String(r[12]) !== usStatus[id]) sh.getRange(i + 1, 13).setValue(usStatus[id]);
+    if (String(r[1]).trim() === 'Ngày bắt đầu dự án' && dateText_(r[2]) !== st.projectStart) sh.getRange(i + 1, 3).setValue(st.projectStart);
+  });
+}
+
+function syncBurndownChart_(sh, burn, ss, sep) {
+  if (!sh) return;
+  const v = sh.getDataRange().getValues();
+  // Tổng giờ Sprint 1 trong file gốc lấy từ Sprint Backlog (chỉ đúng khi đang ở Sprint 1) → lấy từ Sprint Planning 1 như các Sprint khác
+  const f7 = sh.getRange(7, 3).getFormula();
+  if (/Sprint Backlog/.test(f7)) {
+    const p1 = ss.getSheetByName(RP.PLAN + 1);
+    if (p1) {
+      const pv = p1.getDataRange().getValues();
+      const hdr = pv.findIndex(r => String(r[5]).trim() === 'Task ID');
+      let tot = -1;
+      for (let i = hdr + 1; hdr >= 0 && i < pv.length; i++) if (String(pv[i][0]).trim().toUpperCase() === 'TỔNG') { tot = i; break; }
+      if (tot >= 0) sh.getRange(7, 3).setFormula(fx_("='" + RP.PLAN + "1'!J" + (tot + 1), sep));
+    }
+  }
+  for (let n = 1; n <= 5; n++) {
+    const b = v.findIndex(r => String(r[0]).trim().toUpperCase() === 'SPRINT ' + n);
+    if (b < 0) continue;
+    let h = -1;
+    for (let i = b + 1; i < Math.min(v.length, b + 6); i++) if (String(v[i][0]).trim() === 'Sprint' && String(v[i][1]).trim() === 'Ngày') { h = i; break; }
+    if (h < 0) continue;
+    const pts = burn[n] || {};
+    const col = [];
+    for (let d = 1; d <= 14; d++) col.push([pts[d] === undefined || pts[d] === null || isNaN(pts[d]) ? '' : pts[d]]);
+    sh.getRange(h + 2, 5, 14, 1).setValues(col);
+  }
+}
+
+function syncIssueTracker_(sh, issues) {
+  const v = sh.getDataRange().getValues();
+  const hdr = v.findIndex(r => String(r[0]).trim() === 'Mã issue');
+  if (hdr < 0) return;
+  const rowOf = {};
+  let last = hdr + 1;
+  for (let i = hdr + 1; i < v.length; i++) {
+    const c = String(v[i][0]).trim();
+    if (/^ISS-/.test(c)) { rowOf[c] = i + 1; last = i + 1; }
+    else if (c) break;
+  }
+  issues.slice().sort((a, b) => a.code < b.code ? -1 : 1).forEach(i => {
+    const tail = ['Sprint ' + i.sprint, i.us, i.severity, i.fix, i.owner, i.status === 'closed' ? 'Đã đóng' : 'Đang xử lý', i.reporter, i.reported, i.resolved];
+    let r = rowOf[i.code];
+    if (r) {
+      sh.getRange(r, 2).setValue(i.title);
+      sh.getRange(r, 5, 1, 9).setValues([tail]);
+      return;
+    }
+    r = last + 1;
+    const below = sh.getRange(r, 1).getValue();
+    if (String(below).trim()) sh.insertRowsAfter(last, 1);
+    if (last > hdr + 1) sh.getRange(last, 1, 1, 13).copyFormatToRange(sh, 1, 13, r, r);
+    sh.getRange(r, 1, 1, 13).setValues([[i.code, i.title, '', 'Bug'].concat(tail)]);
+    rowOf[i.code] = r; last = r;
+  });
+}
+
+/** Đổi tên sheet dữ liệu "User Story" cũ của web (trùng tên với sheet trong file Excel) và sắp xếp lại các tab. */
+function prepareReport_(ss) {
+  const old = ss.getSheetByName('User Story');
+  if (old && String(old.getRange(1, 1).getValue()).trim() === 'Mã US' && !ss.getSheetByName(SH.STORIES)) old.setName(SH.STORIES);
+  const sum = ss.getSheetByName('Tổng hợp');
+  if (sum && ss.getSheets().length > 1) ss.deleteSheet(sum);
+  if (!hasReport_(ss)) return false;
+  const order = [RP.GUIDE, RP.US, RP.PB, RP.PLAN + 1, RP.PLAN + 2, RP.PLAN + 3, RP.PLAN + 4, RP.PLAN + 5, RP.SB, RP.BD, RP.RISK, RP.RETRO, SH.LOG,
+    SH.TASKS, SH.STORIES, SH.ACC, SH.ISSUES, SH.RISKS, SH.BURN, SH.MEMBERS, SH.SETTINGS];
+  let pos = 1;
+  order.forEach(name => {
+    const sh = ss.getSheetByName(name);
+    if (!sh) return;
+    ss.setActiveSheet(sh); ss.moveActiveSheet(pos++);
+    if (pos > 14) sh.setTabColor('#9AA0A6');
+  });
+  ss.setActiveSheet(ss.getSheetByName(RP.GUIDE) || ss.getSheetByName(RP.PB));
+  return true;
 }

@@ -14,7 +14,7 @@ let ok = 0; const t = (name, fn) => { fn(); ok++; console.log('✓', name); };
 
 t('setup tạo đủ sheet, xóa sheet trống mặc định', () => {
   const names = env.sheets.map(s => s.name);
-  ['Tổng hợp', 'Tasks', 'User Story', 'Nghiệm thu', 'Lỗi', 'Rủi ro', 'Burndown', 'Log', 'Thành viên', 'Cài đặt'].forEach(n => assert(names.includes(n), n));
+  ['Tasks', 'Trạng thái Story', 'Nghiệm thu', 'Lỗi', 'Rủi ro', 'Burndown', 'Log', 'Thành viên', 'Cài đặt'].forEach(n => assert(names.includes(n), n));
   assert(!names.includes('Trang tính1'));
   assert(!JSON.stringify(env.props).includes(PIN[AN]) || true);
 });
@@ -67,7 +67,7 @@ t('tích đủ tiêu chí thì hoàn thành được, giờ tự đầy, story H
   assert(r.ok, JSON.stringify(r));
   const task = r.data.tasks.find(x => x.id === 'T020');
   assert.strictEqual(task.done, 8); assert.strictEqual(task.status, 'done'); assert.strictEqual(task.updatedBy, VINH);
-  const storyRow = env.sheets.find(s => s.name === 'User Story').data.find(r => r[0] === 'US-07');
+  const storyRow = env.sheets.find(s => s.name === 'Trạng thái Story').data.find(r => r[0] === 'US-07');
   assert.strictEqual(storyRow[13], 'Hoàn thành');
   const lg = r.data.log.find(l => l.action === 'Đổi trạng thái' && l.code === 'T020');
   assert(lg && lg.by === VINH && lg.from === 'Đang làm' && lg.to === 'Hoàn thành');
@@ -155,20 +155,4 @@ t('PIN không nằm trong bất kỳ sheet nào', () => {
   const all = JSON.stringify(env.sheets.map(s => s.data));
   Object.values(PIN).forEach(p => assert(!all.includes('"' + p + '"')));
 });
-t('Tổng hợp: công thức ghi bằng setFormula, không #ERROR! trên Sheets tiếng Việt; dựng lại được', () => {
-  const check = () => {
-    const d = env.sheets.find(x => x.name === 'Tổng hợp').data;
-    const flat = [].concat(...d);
-    assert(!flat.includes('#ERROR!'), 'có ô #ERROR!');
-    assert.strictEqual(d[2][3].formula, "=COUNTIF('Tasks'!B:B;A3)");
-    assert.strictEqual(d[10][0], 'Thành viên');
-    assert(d[11][3].formula.includes('F:F;A12'));
-    assert(!d[0][9], 'ô thử J1 phải được xóa');
-    assert.strictEqual(flat.filter(x => x && x.formula).length, 5 * 7 + 5 + 4 * 5);
-  };
-  check();
-  env.api.dungLaiTongHop();
-  check();
-});
-
 console.log(`\n${ok} nhóm kiểm thử đều đạt.`);

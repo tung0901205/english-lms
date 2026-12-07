@@ -12,8 +12,23 @@ function makeEnv(opts = {}) {
   const VNDT = /^\d{2}\/\d{2}\/\d{4} \d{2}:\d{2}:\d{2}$/;
   function makeSheet(name) {
     const sh = {
-      name, data: [], fmt: {}, frozen: 0,
-      getName: () => name,
+      name, data: [], fmt: {}, frozen: 0, merges: [],
+      getName: () => sh.name,
+      setName: n => { sh.name = n; },
+      setTabColor: () => {},
+      cell(r, c) { const row = sh.data[r - 1] || []; const v = row[c - 1]; return v === undefined ? '' : v; },
+      insertRowsAfter(r, k) {
+        sh.data.splice(r, 0, ...Array.from({ length: k }, () => []));
+        sh.merges.forEach(m => { if (m[0] > r) m[0] += k; else if (m[0] + m[2] - 1 > r) m[2] += k; });
+      },
+      deleteRows(r, k) {
+        sh.data.splice(r - 1, k);
+        sh.merges = sh.merges.filter(m => !(m[0] >= r && m[0] + m[2] - 1 <= r + k - 1));
+        sh.merges.forEach(m => {
+          const a = m[0], b = m[0] + m[2] - 1, d0 = r, d1 = r + k - 1;
+          if (a > d1) m[0] -= k; else if (b >= d0) m[2] -= Math.min(b, d1) - Math.max(a, d0) + 1;
+        });
+      },
       getLastRow: () => sh.data.length,
       getMaxRows: () => 1000,
       getMaxColumns: () => 26,
@@ -42,6 +57,11 @@ function makeEnv(opts = {}) {
           // Như Sheets bản tiếng Việt: công thức ghi bằng setValues bị đọc theo ngôn ngữ trang tính (dấu ;) nên dấu , gây #ERROR!
           setValues(v) { v.forEach((row, i) => row.forEach((x, j) => sh.set(r0 + i, c0 + j, typeof x === 'string' && x[0] === '=' && x.includes(',') ? '#ERROR!' : x))); return rg; },
           // Sheets tiếng Việt: công thức dùng dấu , là lỗi cú pháp, phải dùng ;
+          getValues() { return Array.from({ length: nr }, (_, i) => Array.from({ length: nc }, (_, j) => { const v = sh.cell(r0 + i, c0 + j); return v && v.formula ? '' : v; })); },
+          getFormula() { const v = sh.cell(r0, c0); return v && v.formula ? v.formula : typeof v === 'string' && v[0] === '=' ? v : ''; },
+          breakApart() { sh.merges = sh.merges.filter(m => m[0] + m[2] - 1 < r0 || m[0] > r0 + nr - 1 || m[1] + m[3] - 1 < c0 || m[1] > c0 + nc - 1); return rg; },
+          merge() { sh.merges.push([r0, c0, nr, nc]); return rg; },
+          copyFormatToRange() { return rg; },
           setFormula(f) { sh.set(r0, c0, f.includes(',') ? '#ERROR!' : { formula: f }); return rg; },
           getValue() { const row = sh.data[r0 - 1] || []; const v = row[c0 - 1]; return v && v.formula === '=SUM(1;2)' ? 3 : v === undefined ? '' : v; },
           clearContent() { sh.set(r0, c0, ''); return rg; },
@@ -60,10 +80,22 @@ function makeEnv(opts = {}) {
   }
   const ss = {
     getId: () => 'SHEET123', setSpreadsheetTimeZone: () => {},
-    getSheetByName: n => sheets.find(s => s.name === n) || null,
+    getSheetByName: n => sheets.find(s => s.getName() === n) || null,
     insertSheet: (n, i) => { const s = makeSheet(n); if (i === 0) sheets.unshift(s); else sheets.push(s); return s; },
     getSheets: () => sheets.slice(),
     deleteSheet: s => sheets.splice(sheets.indexOf(s), 1),
+    _active: null,
+    setActiveSheet(s) { ss._active = s; return s; },
+    moveActiveSheet(pos) { const i = sheets.indexOf(ss._active); sheets.splice(i, 1); sheets.splice(pos - 1, 0, ss._active); },
+    // Như File → Nhập → "Chèn (các) trang tính mới" với file Excel đã duyệt
+    importApproved() {
+      JSON.parse(fs.readFileSync(__dirname + '/approved.json', 'utf8')).forEach(x => {
+        const s = makeSheet(x.name);
+        x.data.forEach((row, i) => row.forEach((v, j) => { if (v !== '') s.set(i + 1, j + 1, v); }));
+        s.merges = x.merges.map(m => m.slice());
+        sheets.push(s);
+      });
+    },
   };
   sheets.push(makeSheet('Trang tính1'));
   const fmtDate = (d, tz, f) => {
@@ -92,7 +124,7 @@ function makeEnv(opts = {}) {
   };
   vm.createContext(ctx);
   vm.runInContext(fs.readFileSync(__dirname + '/../apps-script/Seed.gs', 'utf8') + '\n' + fs.readFileSync(__dirname + '/../apps-script/Code.gs', 'utf8') +
-    '\n;this.__api={setup,doGet,doPost,ghiBurndownHangNgay,dungLaiTongHop,hash_,key_};', ctx);
+    '\n;this.__api={setup,doGet,doPost,ghiBurndownHangNgay,dongBoBaoCao,hash_,key_};', ctx);
   const api = ctx.__api;
   const post = body => JSON.parse(api.doPost({ postData: { contents: JSON.stringify(body) } }).content);
   const get = () => JSON.parse(api.doGet({}).content);

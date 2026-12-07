@@ -27,9 +27,14 @@ Excel của giảng viên ◀── Data → From Web ── link "Publish to we
    - Bấm **+** → Script → đặt tên `Seed`, dán toàn bộ `apps-script/Seed.gs`.
    - Bấm 💾 Lưu.
 3. **Chạy `setup`**: chọn hàm `setup` ở thanh trên → **Run** → cấp quyền (Advanced → Go to … (unsafe) → Allow).
-   - Script tạo các sheet: Tasks, User Story, Nghiệm thu, Lỗi, Rủi ro, Burndown, Log, Thành viên, Cài đặt, Tổng hợp.
+   - Script tạo các sheet dữ liệu cho web: Log, Tasks, Trạng thái Story, Nghiệm thu, Lỗi, Rủi ro, Burndown, Thành viên, Cài đặt.
    - Ở **Execution log** hiện dòng `PIN MỚI` kèm PIN 4 số của từng thành viên. **Chép lại và gửi riêng từng người.**
    - Chạy lại `setup` lần nữa không mất dữ liệu (chỉ tạo phần còn thiếu).
+3b. **Nhập file Excel đã duyệt** (để Sheets có đúng mẫu cô đã duyệt): File → Nhập (Import) → Tải lên → chọn file Excel → **Chèn (các) trang tính mới** → Nhập dữ liệu. Sau đó chạy lại `setup`.
+   - Script xếp các tab theo đúng thứ tự file Excel, sheet Log ngay sau, các sheet dữ liệu của web để cuối (tab màu xám).
+   - Từ đó mỗi thao tác trên web tự ghi vào: **Sprint Backlog** (giờ đã làm, trạng thái To Do / In Progress / Done; đổi Sprint đang chạy thì bảng đổi theo), **Sprint Planning 1–5** (thêm/xóa/sửa task, ô gộp và dòng TỔNG tự giãn), **Product Backlog** (cột Trạng thái), **Burndown Chart** (cột Giờ còn lại thực tế), **Risk Log - Issue Tracker** (phần B).
+   - Lỡ tay sửa các sheet đó: menu **Scrum Board → Đồng bộ lại các sheet theo mẫu Excel**.
+
 4. **Deploy**: Deploy → New deployment → ⚙ chọn **Web app**
    - Execute as: **Me**
    - Who has access: **Anyone**
@@ -82,6 +87,7 @@ Bản publish của Google có thể chậm vài phút so với web.
 
 ## Kiểm thử
 ```
-node test/gas.test.js   # 20 nhóm kiểm thử Apps Script (giả lập Google)
+node test/gas.test.js     # 20 nhóm kiểm thử Apps Script (giả lập Google)
+node test/report.test.js  # ghi đúng vào các sheet theo mẫu Excel đã duyệt
 node test/e2e.js        # thao tác thật trên trình duyệt (cần playwright)
 ```
