@@ -1,0 +1,94 @@
+// Giả lập tối thiểu môi trường Google Apps Script để chạy Code.gs + Seed.gs trong Node.
+const crypto = require('crypto');
+const vm = require('vm');
+const fs = require('fs');
+
+function makeEnv(opts = {}) {
+  const logs = [];
+  const props = {};
+  const cache = {};
+  const sheets = [];
+  const ISO = /^\d{4}-\d{2}-\d{2}$/;
+  const VNDT = /^\d{2}\/\d{2}\/\d{4} \d{2}:\d{2}:\d{2}$/;
+  function makeSheet(name) {
+    const sh = {
+      name, data: [], fmt: {}, frozen: 0,
+      getName: () => name,
+      getLastRow: () => sh.data.length,
+      getMaxRows: () => 1000,
+      setFrozenRows: n => { sh.frozen = n; },
+      setColumnWidth: () => {},
+      width: () => sh.data.reduce((a, r) => Math.max(a, r.length), 0),
+      conv(c, v) {
+        // Sheets tự đổi chuỗi ngày/giờ thành Date nếu cột không để dạng văn bản
+        if (typeof v === 'string' && sh.fmt[c] !== '@' && (ISO.test(v) || VNDT.test(v))) {
+          if (ISO.test(v)) { const [y, m, d] = v.split('-').map(Number); return new Date(Date.UTC(y, m - 1, d) - 7 * 3600e3); }
+          const [dd, mm, yy, hh, mi, ss] = v.match(/\d+/g).map(Number); return new Date(Date.UTC(yy, mm - 1, dd, hh - 7, mi, ss));
+        }
+        return v;
+      },
+      set(r, c, v) { while (sh.data.length < r) sh.data.push([]); const row = sh.data[r - 1]; while (row.length < c) row.push(''); row[c - 1] = sh.conv(c, v); },
+      getDataRange: () => ({ getValues: () => { const w = sh.width(); return sh.data.map(r => { const x = r.slice(); while (x.length < w) x.push(''); return x; }); } }),
+      getRange(a, b, c, d) {
+        let r0 = a, c0 = b, nr = c || 1, nc = d || 1;
+        if (typeof a === 'string') {
+          const m = a.match(/^([A-Z]+)(\d*)(?::([A-Z]+)(\d*))?$/);
+          const col = s => s.split('').reduce((x, ch) => x * 26 + ch.charCodeAt(0) - 64, 0);
+          c0 = col(m[1]); r0 = m[2] ? +m[2] : 1; const c1 = m[3] ? col(m[3]) : c0; const r1 = m[4] ? +m[4] : (m[2] ? r0 : 1000);
+          nr = r1 - r0 + 1; nc = c1 - c0 + 1;
+        }
+        const rg = {
+          setValues(v) { v.forEach((row, i) => row.forEach((x, j) => sh.set(r0 + i, c0 + j, x))); return rg; },
+          setValue(x) { for (let i = 0; i < nr; i++) for (let j = 0; j < nc; j++) sh.set(r0 + i, c0 + j, x); return rg; },
+          setNumberFormat(f) { if (nr >= 500 || r0 === 1) for (let j = 0; j < nc; j++) sh.fmt[c0 + j] = f; return rg; },
+          insertCheckboxes() { for (let i = 0; i < nr; i++) sh.set(r0 + i, c0, false); return rg; },
+          setFontWeight: () => rg, setBackground: () => rg, setFontColor: () => rg, setFontSize: () => rg,
+        };
+        return rg;
+      },
+      appendRow(row) { const r = sh.data.length + 1; row.forEach((x, j) => sh.set(r, j + 1, x)); },
+      deleteRow(r) { sh.data.splice(r - 1, 1); },
+    };
+    return sh;
+  }
+  const ss = {
+    getId: () => 'SHEET123', setSpreadsheetTimeZone: () => {},
+    getSheetByName: n => sheets.find(s => s.name === n) || null,
+    insertSheet: (n, i) => { const s = makeSheet(n); if (i === 0) sheets.unshift(s); else sheets.push(s); return s; },
+    getSheets: () => sheets.slice(),
+    deleteSheet: s => sheets.splice(sheets.indexOf(s), 1),
+  };
+  sheets.push(makeSheet('Trang tính1'));
+  const fmtDate = (d, tz, f) => {
+    const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: tz === 'UTC' ? 'UTC' : tz, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false })
+      .formatToParts(d).map(x => [x.type, x.value]));
+    return f.replace('yyyy', p.year).replace('MM', p.month).replace('dd', p.day).replace('HH', p.hour === '24' ? '00' : p.hour).replace('mm', p.minute).replace('ss', p.second);
+  };
+  const ctx = {
+    console: { log: (...a) => logs.push(a.join(' ')) },
+    JSON, Math, Date, String, Number, Object, Array, Error, RegExp, encodeURIComponent, parseInt, isNaN,
+    SpreadsheetApp: { getActiveSpreadsheet: () => ss, openById: () => ss, flush: () => {}, getUi: () => { throw new Error('no ui'); } },
+    PropertiesService: { getScriptProperties: () => ({ getProperty: k => (k in props ? props[k] : null), setProperty: (k, v) => { props[k] = String(v); } }) },
+    CacheService: { getScriptCache: () => ({ get: k => (k in cache ? cache[k] : null), put: (k, v) => { cache[k] = v; }, remove: k => { delete cache[k]; } }) },
+    LockService: { getScriptLock: () => ({ waitLock: () => {}, releaseLock: () => {} }) },
+    ContentService: { MimeType: { JSON: 'json' }, createTextOutput: s => ({ content: s, setMimeType() { return this; } }) },
+    Session: { getActiveUser: () => ({ getEmail: () => 'owner@test' }) },
+    ScriptApp: { getProjectTriggers: () => [], newTrigger: () => ({ timeBased: () => ({ atHour: () => ({ everyDays: () => ({ inTimezone: () => ({ create: () => {} }) }) }) }) }) },
+    UrlFetchApp: { fetch: opts.fetch || (() => ({ getResponseCode: () => 200, getContentText: () => JSON.stringify({ candidates: [{ content: { parts: [{ text: 'OK từ Gemini' }] } }] }) })) },
+    Utilities: {
+      DigestAlgorithm: { SHA_256: 'sha256' }, Charset: { UTF_8: 'utf8' },
+      computeDigest: (alg, s) => Array.from(crypto.createHash('sha256').update(s, 'utf8').digest()).map(b => (b > 127 ? b - 256 : b)),
+      newBlob: s => ({ getBytes: () => Array.from(Buffer.from(s, 'utf8')) }),
+      base64EncodeWebSafe: bytes => Buffer.from(bytes.map(b => b & 255)).toString('base64').replace(/\+/g, '-').replace(/\//g, '_'),
+      formatDate: fmtDate, getUuid: () => crypto.randomUUID(),
+    },
+  };
+  vm.createContext(ctx);
+  vm.runInContext(fs.readFileSync(__dirname + '/../apps-script/Seed.gs', 'utf8') + '\n' + fs.readFileSync(__dirname + '/../apps-script/Code.gs', 'utf8') +
+    '\n;this.__api={setup,doGet,doPost,ghiBurndownHangNgay,hash_,key_};', ctx);
+  const api = ctx.__api;
+  const post = body => JSON.parse(api.doPost({ postData: { contents: JSON.stringify(body) } }).content);
+  const get = () => JSON.parse(api.doGet({}).content);
+  return { api, post, get, logs, props, cache, sheets, ss };
+}
+module.exports = { makeEnv };

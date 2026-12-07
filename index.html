@@ -1,0 +1,1331 @@
+<!doctype html><html lang="vi"><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>English LMS Scrum Board</title>
+<meta name="description" content="Bảng quản lý dự án Scrum của Nhóm 1 – đồng bộ Google Sheets">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap">
+<style>
+/* Layout: sticky header band + tab bar, one content column (max 1280px); tables grouped with rowspan like the Excel plan */
+:root {
+  --bg: #F3F5F9; --surface: #FFFFFF; --surface-2: #EEF2F8; --line: #DCE2EC; --line-strong: #C3CCDA;
+  --ink: #15213B; --ink-2: #4A5672; --ink-3: #7A85A0;
+  --accent: #2547B8; --accent-soft: #E3E9FB; --accent-ink: #FFFFFF;
+  --band: #14213D; --band-ink: #F1F4FA; --band-ink-2: #AEB8D0;
+  --todo: #5E6A84; --todo-bg: #E9EDF4;
+  --doing: #A65F00; --doing-bg: #FFF1D9;
+  --done: #187A47; --done-bg: #DDF3E6;
+  --late: #C0262D; --late-bg: #FDE3E3;
+  --ideal: #8F9AB2; --actual: #D2363E;
+  --shadow: 0 1px 2px rgba(20,33,61,.06), 0 4px 14px rgba(20,33,61,.06);
+  --font: "Be Vietnam Pro", "Segoe UI", system-ui, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+  --r: 10px;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0E1424; --surface: #161E33; --surface-2: #1C2640; --line: #28324D; --line-strong: #39456A;
+  --ink: #E8ECF6; --ink-2: #AEB7CE; --ink-3: #7D88A6;
+  --accent: #7C9BFF; --accent-soft: #23305A; --accent-ink: #0E1424;
+  --band: #0A1020; --band-ink: #E8ECF6; --band-ink-2: #8E99B8;
+  --todo: #A8B2CA; --todo-bg: #252F4A; --doing: #FFC266; --doing-bg: #3A2E14;
+  --done: #5FD394; --done-bg: #143524; --late: #FF7A80; --late-bg: #401A1E;
+  --ideal: #7B87A6; --actual: #FF6B72; --shadow: 0 1px 2px rgba(0,0,0,.3);
+  color-scheme: dark; } }
+:root[data-theme="dark"] {
+  --bg: #0E1424; --surface: #161E33; --surface-2: #1C2640; --line: #28324D; --line-strong: #39456A;
+  --ink: #E8ECF6; --ink-2: #AEB7CE; --ink-3: #7D88A6;
+  --accent: #7C9BFF; --accent-soft: #23305A; --accent-ink: #0E1424;
+  --band: #0A1020; --band-ink: #E8ECF6; --band-ink-2: #8E99B8;
+  --todo: #A8B2CA; --todo-bg: #252F4A; --doing: #FFC266; --doing-bg: #3A2E14;
+  --done: #5FD394; --done-bg: #143524; --late: #FF7A80; --late-bg: #401A1E;
+  --ideal: #7B87A6; --actual: #FF6B72; --shadow: 0 1px 2px rgba(0,0,0,.3);
+  color-scheme: dark; }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { background: var(--bg); color: var(--ink); font-family: var(--font); font-size: 14px; line-height: 1.5; }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 30; background: var(--band); }
+button, input, select, textarea { font: inherit; color: inherit; }
+.wrap { max-width: 1280px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.num { font-variant-numeric: tabular-nums; }
+h1, h2, h3 { text-wrap: balance; margin: 0; }
+
+/* header */
+.band { background: var(--band); color: var(--band-ink); position: sticky; top: env(safe-area-inset-top, 0px); z-index: 20; }
+.band .wrap { padding-block: 14px 0; }
+.top { display: flex; gap: 16px; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; }
+.eyebrow { font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--band-ink-2); font-weight: 600; }
+.top h1 { font-size: clamp(17px, 2.3vw, 22px); font-weight: 800; letter-spacing: -.01em; }
+.team { font-size: 12.5px; color: var(--band-ink-2); }
+.team b { color: var(--band-ink); font-weight: 600; }
+.top-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.who { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--band-ink-2); }
+.who select, .band .ghost { background: transparent; border: 1px solid #3A4766; color: var(--band-ink); border-radius: 8px; padding: 6px 10px; }
+.who select option { color: #15213B; background: #fff; }
+.band .ghost { cursor: pointer; }
+.band .ghost:hover { border-color: var(--band-ink-2); }
+.tabs { display: flex; gap: 2px; margin-top: 12px; overflow-x: auto; scrollbar-width: none; }
+.tab { background: none; border: 0; color: var(--band-ink-2); padding: 10px 14px 12px; cursor: pointer; font-weight: 600; white-space: nowrap; border-bottom: 3px solid transparent; }
+.tab:hover { color: var(--band-ink); }
+.tab[aria-selected="true"] { color: var(--band-ink); border-bottom-color: #F2C14E; }
+.tab .count { font-family: var(--mono); font-size: 11px; background: #26324F; color: var(--band-ink); border-radius: 99px; padding: 1px 7px; margin-left: 6px; }
+
+main.wrap { padding-block: 22px 60px; display: grid; gap: 18px; }
+.panel { display: grid; gap: 18px; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); box-shadow: var(--shadow); padding: 18px; min-width: 0; }
+.card-h { display: flex; gap: 12px; align-items: baseline; justify-content: space-between; flex-wrap: wrap; margin-bottom: 12px; }
+.card-h h2 { font-size: 16px; font-weight: 700; }
+.sub { color: var(--ink-3); font-size: 12.5px; }
+.grid2 { display: grid; gap: 18px; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); }
+@media (max-width: 900px) { .grid2 { grid-template-columns: minmax(0, 1fr); } }
+
+/* buttons & chips */
+.btn { border: 1px solid var(--line-strong); background: var(--surface); color: var(--ink); border-radius: 8px; padding: 7px 12px; font-weight: 600; cursor: pointer; font-size: 13px; }
+.btn:hover { border-color: var(--accent); color: var(--accent); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.btn.primary:hover { filter: brightness(1.08); color: var(--accent-ink); }
+.btn.danger { color: var(--late); border-color: var(--late); }
+.btn.sm { padding: 4px 9px; font-size: 12px; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.chip { display: inline-flex; align-items: center; gap: 5px; padding: 2px 9px; border-radius: 99px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+.chip::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.st-todo { color: var(--todo); background: var(--todo-bg); }
+.st-doing { color: var(--doing); background: var(--doing-bg); }
+.st-done { color: var(--done); background: var(--done-bg); }
+.st-late { color: var(--late); background: var(--late-bg); }
+.st-review { color: var(--accent); background: var(--accent-soft); }
+.acc { display: grid; gap: 6px; margin: 6px 0 0; padding: 0; list-style: none; }
+.acc label { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 8px; align-items: start; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; cursor: pointer; font-size: 13px; }
+.acc label:hover { border-color: var(--accent); }
+.acc input { margin-top: 2px; width: 16px; height: 16px; accent-color: var(--accent); }
+.acc label.on { background: var(--done-bg); border-color: transparent; }
+.acc-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.acc-count { font-family: var(--mono); font-size: 12px; color: var(--ink-3); }
+.acc-block { padding: 10px 12px; border-radius: 8px; font-size: 13px; font-weight: 600; }
+.acc-block.bad { background: var(--late-bg); color: var(--late); }
+.acc-block.good { background: var(--done-bg); color: var(--done); }
+.moscow { font-size: 11px; font-weight: 700; letter-spacing: .04em; padding: 2px 7px; border-radius: 5px; border: 1px solid var(--line-strong); color: var(--ink-2); }
+.moscow.Must { color: var(--accent); border-color: var(--accent); }
+.seg { display: inline-flex; border: 1px solid var(--line-strong); border-radius: 8px; overflow: hidden; }
+.seg button { border: 0; background: var(--surface); padding: 6px 12px; cursor: pointer; font-weight: 600; font-size: 12.5px; color: var(--ink-2); border-right: 1px solid var(--line); }
+.seg button:last-child { border-right: 0; }
+.seg button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
+
+/* KPI */
+.kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+@media (max-width: 860px) { .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.kpi { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 14px 16px; display: grid; gap: 4px; }
+.kpi .lab { font-size: 12px; color: var(--ink-3); font-weight: 600; text-transform: uppercase; letter-spacing: .06em; }
+.kpi .val { font-size: 26px; font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+.kpi .val small { font-size: 14px; color: var(--ink-3); font-weight: 600; }
+.kpi .note { font-size: 12.5px; color: var(--ink-2); }
+.kpi.alert .val { color: var(--late); }
+.bar { height: 8px; background: var(--surface-2); border-radius: 99px; overflow: hidden; }
+.bar > i { display: block; height: 100%; background: var(--accent); border-radius: 99px; }
+.bar.done > i { background: var(--done); }
+
+/* sprint timeline */
+.timeline { display: grid; gap: 10px; }
+.tl { display: grid; grid-template-columns: 92px minmax(0, 1fr) 150px; gap: 14px; align-items: center; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); }
+.tl.active { border-color: var(--accent); background: var(--accent-soft); }
+.tl .nm { font-weight: 800; }
+.tl .dt { font-size: 12px; color: var(--ink-3); font-family: var(--mono); }
+.tl .goal { font-size: 13px; color: var(--ink-2); }
+.tl .pr { display: grid; gap: 4px; font-size: 12px; color: var(--ink-2); }
+@media (max-width: 640px) { .tl { grid-template-columns: minmax(0, 1fr); gap: 6px; } }
+
+/* burndown */
+.bd-wrap { display: grid; gap: 14px; }
+.bd-svg { width: 100%; height: auto; display: block; }
+.bd-svg text { fill: var(--ink-3); font-size: 11px; font-family: var(--mono); }
+.bd-svg .axis-title { fill: var(--ink-2); font-family: var(--font); font-size: 11.5px; font-weight: 600; }
+.verdict { padding: 10px 12px; border-radius: 8px; font-weight: 600; font-size: 13.5px; }
+.verdict.bad { background: var(--late-bg); color: var(--late); }
+.verdict.good { background: var(--done-bg); color: var(--done); }
+.verdict.neutral { background: var(--surface-2); color: var(--ink-2); }
+.howto { display: grid; gap: 6px; font-size: 13px; color: var(--ink-2); margin: 0; padding: 0; list-style: none; }
+.howto li { display: grid; grid-template-columns: 26px minmax(0, 1fr); gap: 8px; align-items: start; }
+.sw { width: 22px; height: 0; margin-top: 10px; border-top: 3px solid var(--actual); }
+.sw.ideal { border-top: 2px dashed var(--ideal); }
+.sw.dot { width: 10px; height: 10px; border: 2px solid var(--actual); border-radius: 50%; margin: 5px 0 0 6px; background: var(--surface); }
+
+/* members */
+.members { display: grid; gap: 12px; }
+.mem { display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; gap: 10px; align-items: center; }
+.av { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 12.5px; color: #fff; }
+.mem .nm { font-weight: 600; }
+.mem .meta { font-size: 12px; color: var(--ink-3); }
+.mem .hrs { text-align: right; font-size: 12.5px; color: var(--ink-2); }
+.me-tag { font-size: 10.5px; font-weight: 700; color: var(--accent); background: var(--accent-soft); padding: 1px 6px; border-radius: 4px; margin-left: 4px; }
+
+/* tables */
+.tbl-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); }
+table.g { width: 100%; border-collapse: separate; border-spacing: 0; min-width: 860px; }
+table.g th { position: sticky; top: 0; background: var(--surface-2); color: var(--ink-2); font-size: 11.5px; text-transform: uppercase; letter-spacing: .06em; text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--line-strong); font-weight: 700; white-space: nowrap; }
+table.g td { padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+table.g td.grp { background: var(--surface-2); border-right: 1px solid var(--line); vertical-align: middle; }
+table.g td.grp-sp { text-align: center; font-weight: 800; width: 92px; vertical-align: top; padding-top: 14px; }
+table.g td.grp-us { vertical-align: top; padding-top: 12px; }
+table.g td.nw { white-space: nowrap; }
+table.g td.grp-sp .dt { display: block; font-size: 11px; font-weight: 500; color: var(--ink-3); font-family: var(--mono); }
+table.g td.grp-us { width: 220px; }
+table.g td.grp-us .id { font-family: var(--mono); font-weight: 600; color: var(--accent); font-size: 12.5px; }
+table.g td.grp-us .tt { font-weight: 600; display: block; }
+table.g tr.mine td:not(.grp) { background: color-mix(in srgb, var(--accent-soft) 55%, transparent); }
+table.g tr.lastgrp td { border-bottom: 2px solid var(--line-strong); }
+table.g tr:hover td:not(.grp) { background: var(--surface-2); }
+.cell-name { font-weight: 500; }
+.cell-note { display: block; font-size: 12px; color: var(--ink-3); }
+.hrs-cell { display: grid; gap: 4px; min-width: 120px; }
+.hrs-cell input { width: 54px; padding: 3px 6px; border: 1px solid var(--line-strong); border-radius: 6px; background: var(--surface); text-align: right; }
+.stsel { border: 1px solid var(--line-strong); border-radius: 6px; padding: 4px 6px; background: var(--surface); font-weight: 600; font-size: 12.5px; }
+.stsel.st-todo, .stsel.st-doing, .stsel.st-done, .stsel.st-late, .stsel.st-review { border-color: currentColor; }
+.linklike { background: none; border: 0; padding: 0; color: inherit; cursor: pointer; text-align: left; }
+.linklike:hover .tt { color: var(--accent); text-decoration: underline; }
+.theme-cell { font-size: 12.5px; color: var(--ink-2); }
+.theme-cell b { display: block; color: var(--ink); font-size: 13px; }
+
+/* toolbar */
+.toolbar { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.toolbar input[type="search"], .toolbar select, .field input, .field select, .field textarea {
+  border: 1px solid var(--line-strong); border-radius: 8px; padding: 7px 10px; background: var(--surface); }
+.toolbar input[type="search"] { min-width: 0; flex: 1 1 220px; }
+.toolbar .spacer { flex: 1; }
+label.check { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: var(--ink-2); cursor: pointer; }
+
+/* board */
+.board { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; align-items: start; }
+@media (max-width: 900px) { .board { grid-template-columns: minmax(0, 1fr); } }
+.col { background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--r); padding: 10px; min-height: 200px; display: grid; gap: 10px; align-content: start; transition: outline-color .15s; outline: 2px dashed transparent; }
+.col.over { outline-color: var(--accent); }
+.col-h { display: flex; justify-content: space-between; align-items: center; padding: 2px 4px; }
+.col-h h3 { font-size: 13px; text-transform: uppercase; letter-spacing: .08em; }
+.col-h .mono { font-size: 12px; color: var(--ink-3); }
+.usgrp { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.usgrp-h { padding: 7px 10px; font-size: 12.5px; border-bottom: 1px solid var(--line); display: flex; gap: 8px; align-items: baseline; }
+.usgrp-h .id { font-family: var(--mono); font-weight: 600; color: var(--accent); }
+.usgrp-h .tt { font-weight: 600; flex: 1; min-width: 0; }
+.tcard { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 8px; padding: 9px 10px; border-bottom: 1px solid var(--line); cursor: grab; background: var(--surface); width: 100%; text-align: left; border-left: 3px solid transparent; border-top: 0; border-right: 0; }
+.tcard:last-child { border-bottom: 0; }
+.tcard:hover { background: var(--surface-2); }
+.tcard.late { border-left-color: var(--late); }
+.tcard.mine { border-left-color: var(--accent); }
+.tcard .nm { font-weight: 600; font-size: 13px; }
+.tcard .meta { font-size: 11.5px; color: var(--ink-3); grid-column: 1 / -1; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.tcard .av { width: 24px; height: 24px; font-size: 10px; }
+.tcard.dragging { opacity: .45; }
+.col-empty { font-size: 12.5px; color: var(--ink-3); text-align: center; padding: 18px 8px; border: 1px dashed var(--line-strong); border-radius: 8px; }
+
+/* modal */
+.modal { position: fixed; inset: 0; background: rgba(10,16,32,.5); display: grid; place-items: center; z-index: 50; padding: 16px; }
+.dialog { background: var(--surface); border-radius: 12px; width: min(620px, 100%); max-height: calc(100% - 32px); overflow: auto; box-shadow: 0 20px 50px rgba(0,0,0,.3); }
+.dialog-h { padding: 16px 20px; border-bottom: 1px solid var(--line); display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; }
+.dialog-h h3 { font-size: 17px; }
+.dialog-b { padding: 16px 20px; display: grid; gap: 12px; }
+.dialog-f { padding: 14px 20px; border-top: 1px solid var(--line); display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
+.dialog-f .left { margin-right: auto; display: flex; gap: 8px; align-items: center; }
+.fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+@media (max-width: 520px) { .fields { grid-template-columns: minmax(0, 1fr); } }
+.field { display: grid; gap: 4px; }
+.field.full { grid-column: 1 / -1; }
+.field label { font-size: 12px; font-weight: 600; color: var(--ink-2); }
+.field textarea { min-height: 70px; resize: vertical; }
+.x { background: none; border: 0; font-size: 22px; line-height: 1; cursor: pointer; color: var(--ink-3); }
+.story-block { background: var(--surface-2); border-radius: 8px; padding: 12px; font-size: 13.5px; }
+.ac { margin: 0; padding-left: 18px; display: grid; gap: 4px; font-size: 13px; }
+
+/* misc */
+.empty { text-align: center; padding: 40px 16px; color: var(--ink-2); }
+.empty h3 { font-size: 16px; margin-bottom: 6px; color: var(--ink); }
+.notice { font-size: 13px; padding: 10px 14px; border-radius: 8px; background: var(--doing-bg); color: var(--doing); font-weight: 500; }
+.toast-zone { position: fixed; right: max(16px, env(safe-area-inset-right, 0px)); bottom: calc(16px + env(safe-area-inset-bottom, 0px)); display: grid; gap: 8px; z-index: 60; }
+.toast { background: var(--band); color: var(--band-ink); padding: 10px 14px; border-radius: 8px; font-size: 13px; box-shadow: var(--shadow); max-width: 320px; }
+.toast.err { background: var(--late); color: #fff; }
+.attn { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.attn li { display: flex; gap: 10px; align-items: center; justify-content: space-between; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; font-size: 13px; }
+.attn li .l { min-width: 0; }
+.attn .tid { font-family: var(--mono); color: var(--ink-3); font-size: 12px; margin-right: 6px; }
+.gloss { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+@media (max-width: 700px) { .gloss { grid-template-columns: minmax(0, 1fr); } }
+.gloss div { border: 1px solid var(--line); border-radius: 8px; padding: 12px; background: var(--surface); }
+.gloss b { display: block; margin-bottom: 2px; }
+.gloss p { margin: 0; color: var(--ink-2); font-size: 13px; }
+.lvl-Cao { color: var(--late); font-weight: 700; }
+.lvl-Trung { color: var(--doing); font-weight: 700; }
+.lvl-Thấp { color: var(--done); font-weight: 700; }
+/* AI */
+.ai-grid { display: grid; gap: 18px; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
+@media (max-width: 960px) { .ai-grid { grid-template-columns: minmax(0, 1fr); } }
+.ai-out { white-space: pre-wrap; background: var(--surface-2); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; font-size: 13.5px; min-height: 120px; line-height: 1.6; overflow-wrap: anywhere; }
+.ai-out.placeholder { color: var(--ink-3); }
+.ai-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 10px; }
+.ai-note { font-size: 12.5px; color: var(--ink-3); }
+.ai-note.err { color: var(--late); }
+.chat { display: grid; gap: 10px; max-height: 460px; overflow-y: auto; padding: 4px 2px; }
+.msg { padding: 10px 12px; border-radius: 10px; font-size: 13.5px; white-space: pre-wrap; overflow-wrap: anywhere; max-width: 92%; line-height: 1.55; }
+.msg.user { background: var(--accent); color: var(--accent-ink); justify-self: end; border-bottom-right-radius: 3px; }
+.msg.bot { background: var(--surface-2); border: 1px solid var(--line); justify-self: start; border-bottom-left-radius: 3px; }
+.chat-form { display: flex; gap: 8px; margin-top: 10px; }
+.chat-form input { flex: 1; min-width: 0; border: 1px solid var(--line-strong); border-radius: 8px; padding: 9px 12px; background: var(--surface); }
+.suggest-chips { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+.suggest-chips button { border: 1px dashed var(--line-strong); background: none; border-radius: 99px; padding: 4px 10px; font-size: 12.5px; cursor: pointer; color: var(--ink-2); }
+.suggest-chips button:hover { border-color: var(--accent); color: var(--accent); }
+.sug { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; align-items: start; padding: 10px; border: 1px solid var(--line); border-radius: 8px; }
+.sug .why { font-size: 12px; color: var(--ink-3); display: block; }
+.sug select, .sug input[type="number"] { border: 1px solid var(--line-strong); border-radius: 6px; padding: 3px 6px; background: var(--surface); font-size: 12.5px; }
+.sug .ctl { display: grid; gap: 6px; justify-items: end; }
+.ai-badge { font-size: 10.5px; font-weight: 700; letter-spacing: .06em; color: #14213D; background: #F2C14E; border-radius: 4px; padding: 1px 6px; margin-left: 6px; }
+/* Google Sheets sync */
+.band a.ghost { text-decoration: none; display: inline-flex; align-items: center; }
+.sync { font-size: 11.5px; color: var(--band-ink-2); font-family: var(--mono); white-space: nowrap; }
+.sync.busy::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #F2C14E; margin-right: 6px; animation: pulse 1s infinite; }
+@keyframes pulse { 50% { opacity: .3; } }
+#btnLogin.in { border-color: #F2C14E; color: #F2C14E; }
+.notice .btn { margin-left: 8px; }
+.locked { opacity: .55; cursor: not-allowed; }
+.tcard.locked { cursor: pointer; }
+.log-act { font-weight: 600; white-space: nowrap; }
+.log-ft { font-family: var(--mono); font-size: 12px; color: var(--ink-2); white-space: nowrap; }
+.login-err { color: var(--late); font-size: 13px; font-weight: 600; min-height: 1em; margin: 0; }
+.setup-box ol { margin: 8px 0 0; padding-left: 20px; display: grid; gap: 6px; text-align: left; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+
+<div class="band">
+  <div class="wrap">
+    <div class="top">
+      <div>
+        <div class="eyebrow">Nhóm 1 · Quản lý dự án Scrum</div>
+        <h1>Hệ thống quản lý và học tiếng Anh trực tuyến</h1>
+        <div class="team">Trưởng nhóm <b>Nguyễn Văn Tùng</b> · Nguyễn Thế Vinh · Nguyễn Xuân An · Nguyễn Đức Hiệp</div>
+      </div>
+      <div class="top-actions">
+        <span class="sync" id="syncNote"></span>
+        <button class="ghost" id="btnLogin" type="button">Đăng nhập</button>
+        <button class="ghost" id="btnProject" type="button">Lịch dự án</button>
+        <a class="ghost" id="lnkSheet" href="#" target="_blank" rel="noopener" hidden>Google Sheets</a>
+        <button class="ghost" id="btnExport" type="button">Xuất CSV</button>
+      </div>
+    </div>
+    <nav class="tabs" role="tablist" aria-label="Các mục">
+      <button class="tab" role="tab" data-tab="overview" aria-selected="true">Tổng quan</button>
+      <button class="tab" role="tab" data-tab="backlog">Product Backlog <span class="count" id="cBacklog">30</span></button>
+      <button class="tab" role="tab" data-tab="board">Sprint Board</button>
+      <button class="tab" role="tab" data-tab="tasks">Tất cả công việc <span class="count" id="cTasks">0</span></button>
+      <button class="tab" role="tab" data-tab="issues">Rủi ro &amp; lỗi <span class="count" id="cIssues">0</span></button>
+      <button class="tab" role="tab" data-tab="ai">Trợ lý AI<span class="ai-badge">MỚI</span></button>
+      <button class="tab" role="tab" data-tab="log">Nhật ký</button>
+      <button class="tab" role="tab" data-tab="guide">Hướng dẫn</button>
+    </nav>
+  </div>
+</div>
+
+<main class="wrap" id="main">
+  <div id="status-note" hidden></div>
+  <section class="panel" id="p-overview"></section>
+  <section class="panel" id="p-backlog" hidden></section>
+  <section class="panel" id="p-board" hidden></section>
+  <section class="panel" id="p-tasks" hidden></section>
+  <section class="panel" id="p-issues" hidden></section>
+  <section class="panel" id="p-ai" hidden></section>
+  <section class="panel" id="p-log" hidden></section>
+  <section class="panel" id="p-guide" hidden></section>
+</main>
+<div id="modal-root"></div>
+<div class="toast-zone" id="toasts" aria-live="polite"></div>
+
+<script src="config.js"></script>
+<script id="plan" type="application/json">{"stories":[{"id":"US-01","theme":"Tài khoản và quyền truy cập","epic":"Xác thực và hồ sơ","title":"Đăng ký tài khoản học viên","story":"Là người học mới, tôi muốn đăng ký bằng họ tên, email và mật khẩu để có tài khoản tham gia khóa học.","sp":5,"eff":24,"ac":"1. Dữ liệu hợp lệ tạo một tài khoản học viên chờ xác thực.\n2. Email trùng hoặc sai định dạng bị từ chối.\n3. Mật khẩu dưới 8 ký tự bị từ chối; mật khẩu được băm khi lưu.","dep":"Không","prio":"Must","sprint":1,"lead":"Nguyễn Thế Vinh"},{"id":"US-02","theme":"Tài khoản và quyền truy cập","epic":"Xác thực và hồ sơ","title":"Xác thực email","story":"Là học viên, tôi muốn xác thực địa chỉ email qua liên kết để kích hoạt tài khoản của mình.","sp":3,"eff":16,"ac":"1. Liên kết hợp lệ kích hoạt đúng tài khoản.\n2. Liên kết hết hạn sau 30 phút hoặc đã dùng bị từ chối.\n3. Gửi lại có khoảng chờ tối thiểu 60 giây.","dep":"US-01","prio":"Must","sprint":1,"lead":"Nguyễn Thế Vinh"},{"id":"US-03","theme":"Tài khoản và quyền truy cập","epic":"Xác thực và hồ sơ","title":"Đăng nhập và đăng xuất","story":"Là người dùng, tôi muốn đăng nhập và đăng xuất hệ thống để sử dụng đúng tài khoản và bảo vệ phiên làm việc.","sp":5,"eff":24,"ac":"1. Tài khoản đã kích hoạt đăng nhập đúng mật khẩu thành công.\n2. Tài khoản bị khóa hoặc sai mật khẩu không được vào.\n3. Sau đăng xuất, phiên cũ không truy cập được API cần xác thực.","dep":"US-01, US-02","prio":"Must","sprint":1,"lead":"Nguyễn Văn Tùng"},{"id":"US-04","theme":"Tài khoản và quyền truy cập","epic":"Xác thực và hồ sơ","title":"Khôi phục mật khẩu","story":"Là người dùng, tôi muốn đặt lại mật khẩu qua email để khôi phục quyền truy cập khi quên mật khẩu.","sp":5,"eff":24,"ac":"1. Liên kết dùng một lần, hết hạn sau 15 phút.\n2. Mật khẩu mới hợp lệ thay thế mật khẩu cũ.\n3. Thông báo yêu cầu khôi phục không tiết lộ email có tồn tại hay không.","dep":"US-01, US-02","prio":"Must","sprint":1,"lead":"Nguyễn Thế Vinh"},{"id":"US-05","theme":"Tài khoản và quyền truy cập","epic":"Xác thực và hồ sơ","title":"Phân quyền ba vai trò","story":"Là quản trị viên, tôi muốn phân biệt quyền học viên, giảng viên và quản trị viên để ngăn truy cập sai chức năng.","sp":8,"eff":32,"ac":"1. Học viên không truy cập API quản trị.\n2. Giảng viên chỉ sửa nội dung khóa học được giao.\n3. Backend kiểm tra quyền và trả lỗi khi không đủ quyền; tài khoản tự đăng ký không được tự chọn quyền quản trị.","dep":"US-03","prio":"Must","sprint":1,"lead":"Nguyễn Thế Vinh"},{"id":"US-06","theme":"Tài khoản và quyền truy cập","epic":"Xác thực và hồ sơ","title":"Xem và cập nhật hồ sơ","story":"Là người dùng, tôi muốn xem và sửa họ tên, số điện thoại trong hồ sơ để duy trì thông tin liên hệ chính xác.","sp":3,"eff":16,"ac":"1. Xem và cập nhật hồ sơ của chính mình.\n2. Số điện thoại sai định dạng bị báo lỗi.\n3. Không sửa được hồ sơ người khác qua việc thay ID; email không đổi trong phiên bản này.","dep":"US-03","prio":"Should","sprint":1,"lead":"Nguyễn Văn Tùng"},{"id":"US-07","theme":"Danh mục và nội dung khóa học","epic":"Quản trị khóa học và học liệu","title":"Quản lý tài khoản người dùng","story":"Là quản trị viên, tôi muốn tìm kiếm, tạo tài khoản giảng viên và khóa hoặc mở tài khoản để quản lý người sử dụng hệ thống.","sp":5,"eff":24,"ac":"1. Tìm theo tên/email, lọc vai trò và phân trang.\n2. Tạo tài khoản giảng viên không trùng email.\n3. Tài khoản khóa bị chặn ở yêu cầu xác thực tiếp theo; không tự khóa tài khoản quản trị đang dùng.","dep":"US-05","prio":"Must","sprint":2,"lead":"Nguyễn Xuân An"},{"id":"US-08","theme":"Danh mục và nội dung khóa học","epic":"Quản trị khóa học và học liệu","title":"Quản lý khóa học","story":"Là quản trị viên, tôi muốn tạo, sửa và ẩn khóa học tiếng Anh để cập nhật chương trình đào tạo.","sp":8,"eff":32,"ac":"1. Khóa học có tên, trình độ, học phí không âm, mô tả và trạng thái.\n2. Chỉ khóa xuất bản xuất hiện công khai.\n3. Khóa có ghi danh được lưu trữ/ẩn, không xóa mất lịch sử học.","dep":"US-05","prio":"Must","sprint":2,"lead":"Nguyễn Thế Vinh"},{"id":"US-09","theme":"Danh mục và nội dung khóa học","epic":"Quản trị khóa học và học liệu","title":"Xem danh sách khóa học","story":"Là khách truy cập, tôi muốn xem các khóa học đang mở để lựa chọn chương trình phù hợp.","sp":3,"eff":16,"ac":"1. Chỉ hiển thị khóa được xuất bản.\n2. Mỗi mục có tên, trình độ và học phí.\n3. Có phân trang và thông báo khi chưa có khóa học.","dep":"US-08","prio":"Must","sprint":2,"lead":"Nguyễn Văn Tùng"},{"id":"US-10","theme":"Danh mục và nội dung khóa học","epic":"Quản trị khóa học và học liệu","title":"Tìm kiếm và lọc khóa học","story":"Là khách truy cập, tôi muốn tìm khóa theo tên và lọc trình độ để rút ngắn thời gian chọn khóa học.","sp":3,"eff":16,"ac":"1. Tìm theo một phần tên, không phân biệt hoa thường.\n2. Kết hợp tìm tên và lọc trình độ cho kết quả đúng.\n3. Có trạng thái không có kết quả và nút xóa bộ lọc.","dep":"US-09","prio":"Should","sprint":2,"lead":"Nguyễn Văn Tùng"},{"id":"US-11","theme":"Danh mục và nội dung khóa học","epic":"Quản trị khóa học và học liệu","title":"Xem chi tiết khóa học","story":"Là khách truy cập, tôi muốn xem mục tiêu, đề cương và học phí để quyết định có đăng ký khóa học hay không.","sp":3,"eff":16,"ac":"1. Hiển thị thông tin và đề cương đúng khóa.\n2. Không để lộ tài liệu chỉ dành cho người đã được cấp quyền.\n3. Khóa ẩn không xem được bằng cách nhập URL trực tiếp.","dep":"US-08, US-09","prio":"Must","sprint":2,"lead":"Nguyễn Xuân An"},{"id":"US-12","theme":"Danh mục và nội dung khóa học","epic":"Quản trị khóa học và học liệu","title":"Quản lý chương và bài học","story":"Là giảng viên được giao khóa học, tôi muốn tạo, sắp xếp bài học và đính kèm tài liệu hoặc liên kết video để cung cấp nội dung học có tổ chức.","sp":8,"eff":40,"ac":"1. Bài học có tiêu đề, thứ tự, nội dung và trạng thái.\n2. Tệp PDF tối đa 10 MB; từ chối loại tệp ngoài danh sách cho phép.\n3. Chỉ giảng viên được phân công hoặc quản trị viên được sửa; kiểm thử trước bằng dữ liệu phân công mẫu.","dep":"US-05, US-08","prio":"Must","sprint":2,"lead":"Nguyễn Thế Vinh"},{"id":"US-13","theme":"Ghi danh và học trực tuyến","epic":"Đăng ký và cấp quyền học","title":"Phân công giảng viên","story":"Là quản trị viên, tôi muốn gán giảng viên phụ trách khóa học để xác định đúng người quản lý nội dung và học viên.","sp":3,"eff":16,"ac":"1. Chỉ tài khoản giảng viên đang hoạt động được chọn.\n2. Thay người phụ trách không làm mất bài học và điểm.\n3. Giảng viên cũ mất quyền sửa sau khi bị gỡ phân công.","dep":"US-07, US-08","prio":"Must","sprint":3,"lead":"Nguyễn Xuân An"},{"id":"US-14","theme":"Ghi danh và học trực tuyến","epic":"Đăng ký và cấp quyền học","title":"Đăng ký khóa học","story":"Là học viên, tôi muốn gửi yêu cầu đăng ký một khóa học để bắt đầu quy trình tham gia khóa học.","sp":5,"eff":24,"ac":"1. Tạo ghi danh chờ xác nhận cho khóa đang mở.\n2. Gửi lại không tạo trùng ghi danh đang chờ hoặc đang học.\n3. Yêu cầu chưa xác nhận chưa cấp quyền học nội dung riêng.","dep":"US-03, US-11","prio":"Must","sprint":3,"lead":"Nguyễn Thế Vinh"},{"id":"US-15","theme":"Ghi danh và học trực tuyến","epic":"Đăng ký và cấp quyền học","title":"Ghi nhận và xác nhận học phí","story":"Là quản trị viên, tôi muốn ghi nhận giao dịch chuyển khoản hoặc dữ liệu học phí mô phỏng để đối chiếu tiền học trước khi cấp quyền học.","sp":8,"eff":32,"ac":"1. Giao dịch có mã tham chiếu, số tiền, khóa học và học viên.\n2. Có trạng thái chờ/đã xác nhận/từ chối; số tiền hợp lệ không âm.\n3. Xác nhận lặp không ghi nhận hai lần; lưu người xác nhận và thời điểm.","dep":"US-05, US-14","prio":"Must","sprint":3,"lead":"Nguyễn Thế Vinh"},{"id":"US-16","theme":"Ghi danh và học trực tuyến","epic":"Đăng ký và cấp quyền học","title":"Cấp quyền truy cập khóa học","story":"Là học viên đã được xác nhận học phí, tôi muốn mở nội dung khóa đã đăng ký để bắt đầu học sau khi hoàn tất ghi danh.","sp":8,"eff":32,"ac":"1. Ghi danh được kích hoạt đúng một lần sau xác nhận.\n2. Chặn tài khoản khác hoặc ghi danh chưa kích hoạt.\n3. Khi cấp quyền thất bại, có thể thử lại an toàn, không tạo ghi danh trùng.","dep":"US-14, US-15","prio":"Must","sprint":3,"lead":"Nguyễn Thế Vinh"},{"id":"US-17","theme":"Ghi danh và học trực tuyến","epic":"Đăng ký và cấp quyền học","title":"Xem các khóa đang học","story":"Là học viên, tôi muốn xem khóa học và trạng thái ghi danh của mình để quản lý quá trình tham gia học.","sp":3,"eff":16,"ac":"1. Chỉ liệt kê ghi danh của tài khoản hiện tại.\n2. Phân biệt chờ xác nhận, đang học và bị từ chối.\n3. Chỉ nút của khóa đã kích hoạt mở được khu vực học.","dep":"US-14, US-16","prio":"Must","sprint":3,"lead":"Nguyễn Văn Tùng"},{"id":"US-18","theme":"Ghi danh và học trực tuyến","epic":"Đăng ký và cấp quyền học","title":"Học bài và xem tài liệu","story":"Là học viên được cấp quyền, tôi muốn mở nội dung, tài liệu và video của bài học để học tiếng Anh trực tuyến.","sp":5,"eff":24,"ac":"1. Mở đúng bài của khóa đã được cấp quyền.\n2. Chỉ hiển thị bài đã xuất bản theo thứ tự.\n3. Video không khả dụng có thông báo; đường dẫn tệp riêng được kiểm tra quyền trước khi cấp.","dep":"US-12, US-16","prio":"Must","sprint":3,"lead":"Nguyễn Văn Tùng"},{"id":"US-19","theme":"Kiểm tra và theo dõi học tập","epic":"Đánh giá kết quả học tập","title":"Lưu tiến độ bài học","story":"Là học viên, tôi muốn đánh dấu bài đã học và tiếp tục bài gần nhất để theo dõi tiến độ khóa học.","sp":5,"eff":24,"ac":"1. Đánh dấu lặp không tăng số bài hoàn thành.\n2. Tỷ lệ = số bài hoàn thành / số bài xuất bản; khóa chưa có bài hiển thị 0%.\n3. Đăng nhập lại vẫn thấy tiến độ và bài gần nhất.","dep":"US-18","prio":"Must","sprint":4,"lead":"Nguyễn Thế Vinh"},{"id":"US-20","theme":"Kiểm tra và theo dõi học tập","epic":"Đánh giá kết quả học tập","title":"Soạn câu hỏi và đề trắc nghiệm","story":"Là giảng viên, tôi muốn tạo bài kiểm tra trắc nghiệm một đáp án đúng để đánh giá kiến thức học viên.","sp":8,"eff":32,"ac":"1. Mỗi câu có nội dung, tối thiểu 2 lựa chọn và đúng 1 đáp án.\n2. Bài kiểm tra có thời lượng, ngưỡng đạt, tối đa 2 lần làm.\n3. Đề đã có bài nộp không sửa trực tiếp; tạo phiên bản mới để giữ kết quả cũ.","dep":"US-12, US-13","prio":"Must","sprint":4,"lead":"Nguyễn Xuân An"},{"id":"US-21","theme":"Kiểm tra và theo dõi học tập","epic":"Đánh giá kết quả học tập","title":"Làm và nộp bài kiểm tra","story":"Là học viên, tôi muốn làm bài trắc nghiệm trong thời gian cho phép để kiểm tra kiến thức đã học.","sp":8,"eff":32,"ac":"1. Chỉ người có quyền học được bắt đầu, không vượt 2 lần.\n2. Thời hạn được kiểm tra phía máy chủ; hết giờ khóa chỉnh sửa và chốt bài.\n3. Gửi nộp hai lần chỉ lưu một kết quả cho cùng lượt làm.","dep":"US-16, US-20","prio":"Must","sprint":4,"lead":"Nguyễn Văn Tùng"},{"id":"US-22","theme":"Kiểm tra và theo dõi học tập","epic":"Đánh giá kết quả học tập","title":"Chấm điểm và xem kết quả","story":"Là học viên, tôi muốn nhận điểm cùng kết quả đúng sai sau khi nộp để nhận biết kiến thức cần ôn lại.","sp":5,"eff":24,"ac":"1. Điểm thang 10 = số câu đúng / tổng câu × 10, làm tròn 1 chữ số.\n2. Câu bỏ trống tính sai; đạt khi điểm từ ngưỡng cấu hình trở lên.\n3. Không trả đáp án đúng qua API trước khi kết thúc lượt làm.","dep":"US-20, US-21","prio":"Must","sprint":4,"lead":"Nguyễn Thế Vinh"},{"id":"US-23","theme":"Kiểm tra và theo dõi học tập","epic":"Đánh giá kết quả học tập","title":"Xem lịch sử kiểm tra","story":"Là học viên, tôi muốn xem lại các lượt làm và điểm để theo dõi sự tiến bộ của bản thân.","sp":3,"eff":16,"ac":"1. Hiển thị ngày làm, số lần, điểm và đạt/chưa đạt.\n2. Chỉ truy cập lịch sử của chính mình.\n3. Kết quả cũ không thay đổi khi giảng viên tạo phiên bản đề mới.","dep":"US-22","prio":"Should","sprint":4,"lead":"Nguyễn Văn Tùng"},{"id":"US-24","theme":"Kiểm tra và theo dõi học tập","epic":"Đánh giá kết quả học tập","title":"Theo dõi học viên theo khóa","story":"Là giảng viên, tôi muốn xem tiến độ và điểm của học viên được giao để phát hiện người học cần hỗ trợ.","sp":5,"eff":24,"ac":"1. Chỉ xem khóa mình phụ trách.\n2. Có danh sách học viên, phần trăm bài đã học và điểm gần nhất.\n3. Người chưa làm bài hiện Chưa có kết quả, không gán điểm 0.","dep":"US-13, US-19, US-22","prio":"Must","sprint":4,"lead":"Nguyễn Xuân An"},{"id":"US-25","theme":"Báo cáo và chất lượng hệ thống","epic":"Báo cáo và khả năng vận hành","title":"Báo cáo quản trị","story":"Là quản trị viên, tôi muốn xem thống kê ghi danh và học phí đã xác nhận theo thời gian để theo dõi hoạt động của trung tâm.","sp":5,"eff":24,"ac":"1. Lọc theo khoảng ngày bao gồm hai ngày biên.\n2. Tổng tiền chỉ cộng giao dịch đã xác nhận, không tính yêu cầu chờ/từ chối.\n3. Số liệu đối chiếu khớp dữ liệu kiểm thử, không đếm trùng khi nối bảng.","dep":"US-07, US-15, US-19","prio":"Must","sprint":5,"lead":"Nguyễn Xuân An"},{"id":"US-26","theme":"Báo cáo và chất lượng hệ thống","epic":"Báo cáo và khả năng vận hành","title":"Xuất danh sách học viên","story":"Là giảng viên, tôi muốn xuất danh sách và tiến độ ra CSV để lập báo cáo lớp học.","sp":3,"eff":16,"ac":"1. Xuất đúng bộ lọc và khóa được phân công.\n2. Tiếng Việt đọc được; không xuất mật khẩu hoặc token.\n3. Giá trị bắt đầu bằng =, +, -, @ được xử lý để tránh thực thi công thức khi mở CSV.","dep":"US-24","prio":"Should","sprint":5,"lead":"Nguyễn Đức Hiệp"},{"id":"US-27","theme":"Báo cáo và chất lượng hệ thống","epic":"Báo cáo và khả năng vận hành","title":"Nhận thông báo ghi danh","story":"Là học viên, tôi muốn nhận thông báo khi ghi danh được chấp nhận hoặc từ chối để biết trạng thái xử lý mà không phải hỏi thủ công.","sp":3,"eff":16,"ac":"1. Thông báo trong hệ thống gắn đúng học viên và khóa.\n2. Cập nhật cùng giao dịch không tạo thông báo trùng.\n3. Có trạng thái đã đọc; không lộ thông báo của người khác.","dep":"US-15, US-16","prio":"Should","sprint":5,"lead":"Nguyễn Văn Tùng"},{"id":"US-28","theme":"Báo cáo và chất lượng hệ thống","epic":"Báo cáo và khả năng vận hành","title":"Sử dụng trên điện thoại","story":"Là học viên, tôi muốn thao tác các luồng học trên màn hình nhỏ để học bằng điện thoại thuận tiện.","sp":3,"eff":16,"ac":"1. Luồng đăng ký, ghi danh, học, làm bài dùng được ở rộng 375 px và 768 px.\n2. Không tràn ngang hoặc che nút chính.\n3. Có nhãn cho trường nhập và thao tác bàn phím với chức năng chính.","dep":"US-17, US-18, US-21","prio":"Should","sprint":5,"lead":"Nguyễn Văn Tùng"},{"id":"US-29","theme":"Báo cáo và chất lượng hệ thống","epic":"Báo cáo và khả năng vận hành","title":"Truy cập ổn định khi nhiều người học","story":"Là học viên, tôi muốn sử dụng các chức năng chính khi nhiều người truy cập để hạn chế gián đoạn học tập.","sp":5,"eff":24,"ac":"1. Thử 50 người dùng đồng thời trong 10 phút với 10 khóa, 100 bài, 200 tài khoản mẫu.\n2. 95% yêu cầu API nghiệp vụ trong 3 giây, lỗi dưới 1%; không tính video ngoài.\n3. Lưu cấu hình, kịch bản, kết quả đo và xử lý lỗi trước khi nghiệm thu.","dep":"US-18, US-21, US-25","prio":"Must","sprint":5,"lead":"Nguyễn Đức Hiệp"},{"id":"US-30","theme":"Báo cáo và chất lượng hệ thống","epic":"Báo cáo và khả năng vận hành","title":"Sao lưu và khôi phục dữ liệu học","story":"Là quản trị viên, tôi muốn sao lưu và thử phục hồi cơ sở dữ liệu để giảm nguy cơ mất tiến độ và kết quả học tập.","sp":5,"eff":24,"ac":"1. Tạo được bản sao lưu cơ sở dữ liệu và tài liệu hướng dẫn phục hồi.\n2. Khôi phục vào môi trường thử riêng và đối chiếu ghi danh, tiến độ, điểm mẫu.\n3. Bản sao lưu được hạn chế truy cập, không ghi mật khẩu vào báo cáo.","dep":"US-19, US-22, US-25","prio":"Must","sprint":5,"lead":"Nguyễn Đức Hiệp"}],"goals":["Xây dựng nền tảng xác thực, hồ sơ và phân quyền; học viên có thể đăng ký, kích hoạt, đăng nhập và xem hồ sơ.","Hoàn thiện quản trị khóa học và học liệu; khách truy cập có thể tìm kiếm, lọc và xem chi tiết khóa học tiếng Anh.","Kích hoạt quy trình ghi danh, phân công giảng viên, xác nhận học phí và cấp quyền truy cập nội dung khóa học.","Xây dựng chức năng học bài, lưu tiến độ, tạo/làm/chấm bài kiểm tra trắc nghiệm và xem lịch sử kết quả.","Hoàn thiện báo cáo quản trị, xuất danh sách, thông báo ghi danh, tối ưu mobile, kiểm thử tải và sao lưu dữ liệu."]}</script>
+<script>
+(() => {
+'use strict';
+const PLAN = JSON.parse(document.getElementById('plan').textContent);
+const STORIES = PLAN.stories;
+const STORY = Object.fromEntries(STORIES.map(s => [s.id, s]));
+const GOALS = PLAN.goals;
+const PALETTE = ['#2547B8', '#B5527A', '#1E8A6E', '#C46A1A', '#6B4FB8', '#2F7F9E'];
+let MEMBERS = [
+  { name: 'Nguyễn Văn Tùng', role: 'Trưởng nhóm', color: '#2547B8' },
+  { name: 'Nguyễn Thế Vinh', role: 'Thành viên', color: '#B5527A' },
+  { name: 'Nguyễn Xuân An', role: 'Thành viên', color: '#1E8A6E' },
+  { name: 'Nguyễn Đức Hiệp', role: 'Thành viên', color: '#C46A1A' },
+];
+let RISKS = [
+  ['R-01','Thiết kế giao diện chưa đồng bộ','Frontend chưa có thiết kế chuẩn trước khi code','Trung bình','Cao','Làm wireframe/Figma trước Sprint 2','Nguyễn Thế Vinh','Mở'],
+  ['R-02','Học phí không đồng bộ realtime','Dữ liệu học phí mô phỏng, chưa có cổng thanh toán thật','Cao','Trung bình','Tích hợp webhook MoMo sau US-15','Nguyễn Thế Vinh','Mở'],
+  ['R-03','Video bài giảng bị sao chép','Chưa có cơ chế bảo vệ video','Trung bình','Cao','Dùng dịch vụ mã hóa DRM cho video','Nguyễn Văn Tùng','Mở'],
+  ['R-04','Hệ thống quá tải khi nhiều người học','50 người dùng đồng thời có thể làm chậm API','Thấp','Cao','Kiểm thử tải (US-29), tối ưu CSDL','Nguyễn Đức Hiệp','Mở'],
+  ['R-05','Mất dữ liệu tiến độ học','Lỗi CSDL có thể làm mất tiến độ và điểm','Thấp','Cao','Sao lưu định kỳ, thử khôi phục (US-30)','Nguyễn Đức Hiệp','Mở'],
+  ['R-06','Thành viên chưa quen công nghệ mới','Next.js 14, Redux Toolkit, TypeScript còn mới','Cao','Trung bình','Đào tạo nội bộ, viết tài liệu kỹ thuật','Nguyễn Xuân An','Đang xử lý'],
+];
+const ST = { todo: 'Chưa làm', doing: 'Đang làm', done: 'Hoàn thành' };
+const TYPES = ['Phân tích', 'Thiết kế', 'Lập trình', 'Kiểm thử'];
+
+/* ---------- state ---------- */
+const S = {
+  ready: false, readOnly: false, offline: false, busy: 0, lastSync: null, log: [], aiOn: false, pin: '', leader: false,
+  tasks: new Map(), issues: new Map(), acceptance: {}, burndown: {}, settings: { activeSprint: 1, projectStart: '2026-09-28' },
+  tab: 'overview', boardSprint: null, bdSprint: null,
+  f: { sprint: '', member: '', status: '', q: '', mine: false },
+  me: '',
+};
+const store = {
+  get(k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} },
+  del(k) { try { localStorage.removeItem(k); sessionStorage.removeItem(k); } catch (e) {} },
+  sget(k) { try { return sessionStorage.getItem(k) || ''; } catch (e) { return ''; } },
+  sset(k, v) { try { sessionStorage.setItem(k, v); } catch (e) {} },
+};
+S.me = store.get('lms.me') || store.sget('lms.me');
+S.pin = store.get('lms.pin') || store.sget('lms.pin');
+if (!S.pin) S.me = '';
+const CONFIG = window.SCRUM_CONFIG || {};
+const API = String(CONFIG.API_URL || '').trim();
+
+/* ---------- helpers ---------- */
+const $ = (s, r = document) => r.querySelector(s);
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const DAY = 86400000;
+const parseD = s => { const [y, m, d] = String(s).split('-').map(Number); return Date.UTC(y, (m || 1) - 1, d || 1); };
+const fmt = t => { const d = new Date(t); return String(d.getUTCDate()).padStart(2, '0') + '/' + String(d.getUTCMonth() + 1).padStart(2, '0'); };
+const fmtY = t => fmt(t) + '/' + new Date(t).getUTCFullYear();
+const now = new Date();
+const TODAY = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+const sprintStart = n => parseD(S.settings.projectStart) + (n - 1) * 14 * DAY;
+const sprintEnd = n => sprintStart(n) + 13 * DAY;
+const dayOf = n => Math.floor((TODAY - sprintStart(n)) / DAY) + 1;
+const initials = n => n.split(' ').slice(-2).map(w => w[0]).join('');
+const memberColor = n => (MEMBERS.find(m => m.name === n) || { color: '#7A85A0' }).color;
+const avatar = n => `<span class="av" style="background:${memberColor(n)}" title="${esc(n)}">${esc(initials(n || '?'))}</span>`;
+const fmtH = v => (Math.round(v * 10) / 10).toString().replace('.', ',');
+/* Hours that count toward progress follow the status: Hoàn thành = full estimate, Chưa làm = 0, Đang làm = hours logged (capped). */
+const doneH = t => t.status === 'done' ? (+t.est || 0) : t.status === 'todo' ? 0 : Math.min(+t.done || 0, +t.est || 0);
+const remain = t => Math.max(0, (+t.est || 0) - doneH(t));
+function isLate(t) {
+  return t.status !== 'done' && t.sprint <= S.settings.activeSprint && TODAY > sprintEnd(t.sprint);
+}
+function stateOf(t) { return isLate(t) ? 'late' : t.status; }
+function stChip(t) {
+  const s = stateOf(t);
+  return `<span class="chip st-${s}">${s === 'late' ? 'Quá hạn' : ST[s]}</span>`;
+}
+function taskList() {
+  return [...S.tasks.values()].sort((a, b) => a.sprint - b.sprint || a.us.localeCompare(b.us) || (a.order || 0) - (b.order || 0) || a.id.localeCompare(b.id));
+}
+function sprintTasks(n) { return taskList().filter(t => t.sprint === n); }
+function sum(arr, f) { return arr.reduce((a, x) => a + (+f(x) || 0), 0); }
+function toast(msg, err) {
+  const el = document.createElement('div'); el.className = 'toast' + (err ? ' err' : ''); el.textContent = msg;
+  $('#toasts').appendChild(el); setTimeout(() => el.remove(), 3200);
+}
+/* ---------- acceptance (nghiệm thu) ---------- */
+const DOD = [
+  'Code đã được review và merge vào nhánh chính',
+  'Kiểm thử chức năng đạt yêu cầu',
+  'Demo được trong buổi Sprint Review',
+  'Cập nhật tài liệu / hướng dẫn liên quan',
+];
+const acItems = id => String((STORY[id] || {}).ac || '').split('\n').map(l => l.replace(/^\d+\.\s*/, '').trim()).filter(Boolean);
+function acState(id, local) {
+  const a = local || S.acceptance[id] || {};
+  const items = acItems(id);
+  const acOn = items.map((_, i) => !!(a.ac && a.ac[i]));
+  const dodOn = DOD.map((_, i) => !!(a.dod && a.dod[i]));
+  const high = [...S.issues.values()].filter(x => x.us === id && x.status !== 'closed' && x.severity === 'Cao');
+  const acDone = acOn.filter(Boolean).length, dodDone = dodOn.filter(Boolean).length;
+  return { items, acOn, dodOn, acDone, dodDone, high, total: items.length + DOD.length, done: acDone + dodDone,
+    ok: acDone === items.length && dodDone === DOD.length && !high.length, by: a.by || '', at: a.at || '' };
+}
+function storyStatus(id) {
+  const ts = taskList().filter(t => t.us === id);
+  if (!ts.length) return { key: 'todo', label: 'Chưa có task', pct: 0 };
+  const est = sum(ts, t => t.est), done = sum(ts, doneH);
+  const pct = est ? done / est : 0;
+  if (ts.every(t => t.status === 'done')) return acState(id).ok ? { key: 'done', label: 'Hoàn thành', pct: 1 } : { key: 'review', label: 'Chờ nghiệm thu', pct: 1 };
+  if (ts.some(isLate)) return { key: 'late', label: 'Quá hạn', pct };
+  if (ts.some(t => t.status !== 'todo' || +t.done > 0)) return { key: 'doing', label: 'Đang làm', pct };
+  return { key: 'todo', label: 'Chưa bắt đầu', pct };
+}
+
+/* ---------- writes ---------- */
+/* Ghi dữ liệu: mọi thay đổi gửi về Apps Script, kèm tên + PIN. Apps Script kiểm tra quyền, ghi Google Sheets và sheet Log,
+   rồi trả lại toàn bộ dữ liệu mới để trang vẽ lại. Gửi dạng text/plain để trình duyệt không cần hỏi CORS trước. */
+async function apiPost(body, signal) {
+  const res = await fetch(API, { method: 'POST', body: JSON.stringify(body), signal, redirect: 'follow' });
+  return res.json();
+}
+async function act(action, payload = {}, opts = {}) {
+  if (!API) { toast('Chưa cấu hình địa chỉ Apps Script trong config.js.', true); return null; }
+  if (!S.me || !S.pin) { openLogin(() => act(action, payload, opts)); return null; }
+  S.busy++; syncNote();
+  let r;
+  try { r = await apiPost(Object.assign({ action, user: S.me, pin: S.pin }, payload), opts.signal); }
+  catch (e) {
+    if (e && e.name === 'AbortError') return { cancelled: true };
+    toast('Không kết nối được Google Sheets. Kiểm tra mạng rồi thử lại.', true);
+    return null;
+  } finally { S.busy--; syncNote(); }
+  if (!r || !r.ok) {
+    const code = r && r.code;
+    if (code === 'auth' || code === 'locked') { logout(true); toast((r && r.error) || 'Sai PIN.', true); if (code === 'auth') openLogin(); }
+    else if (code === 'need_acceptance' && opts.onNeedAcceptance) opts.onNeedAcceptance(r.error);
+    else if (!opts.silentError) toast((r && r.error) || 'Chưa lưu được, thử lại sau ít giây.', true);
+    if (opts.onError) opts.onError(r || {});
+    load(true);
+    return null;
+  }
+  if (r.data) applyData(r.data);
+  if (r.msg && !opts.quiet) toast(r.msg);
+  return r;
+}
+function applyData(d) {
+  S.settings = d.settings || S.settings;
+  S.tasks = new Map((d.tasks || []).map(t => [t.id, t]));
+  S.issues = new Map((d.issues || []).map(i => [i.code, Object.assign({ id: i.code }, i)]));
+  S.acceptance = d.acceptance || {};
+  const b = {}; Object.keys(d.burndown || {}).forEach(k => { b[k] = { sprint: +k, points: d.burndown[k] }; }); S.burndown = b;
+  if (d.members && d.members.length) MEMBERS = d.members.map((m, i) => ({ name: m.name, role: m.role, color: (MEMBERS.find(x => x.name === m.name) || {}).color || PALETTE[i % PALETTE.length] }));
+  if (d.risks && d.risks.length) RISKS = d.risks;
+  S.log = d.log || []; S.aiOn = !!d.ai;
+  const me = MEMBERS.find(m => m.name === S.me);
+  S.leader = !!(me && me.role === 'Trưởng nhóm');
+  S.ready = true; S.offline = false; S.lastSync = new Date();
+  syncNote(); updateLoginBtn();
+  schedule();
+}
+async function load(silent) {
+  if (!API) { S.offline = 'config'; renderAll(); return; }
+  try {
+    const r = await fetch(API + (API.indexOf('?') >= 0 ? '&' : '?') + 't=' + Date.now(), { redirect: 'follow' }).then(x => x.json());
+    if (!r.ok) throw new Error(r.error || 'error');
+    applyData(r.data);
+  } catch (e) {
+    if (!S.ready) { S.offline = 'net'; S.loadError = String(e && e.message || e); renderAll(); }
+    else if (!silent) toast('Không tải được dữ liệu mới từ Google Sheets.', true);
+  }
+}
+function syncNote() {
+  const el = $('#syncNote'); if (!el) return;
+  el.classList.toggle('busy', S.busy > 0);
+  el.textContent = S.busy > 0 ? 'Đang lưu…' : S.lastSync ? 'Đồng bộ ' + S.lastSync.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) : '';
+}
+/* Ai được sửa task: người được giao hoặc nhóm trưởng (Apps Script cũng kiểm tra lại). Chưa đăng nhập thì bấm sẽ mở hộp đăng nhập. */
+function canEdit(t) { return !S.me || S.leader || t.assignee === S.me; }
+function lockedMsg(t) { toast(`${t.id} được giao cho ${t.assignee}. Chỉ người được giao hoặc nhóm trưởng mới thay đổi được.`, true); }
+/* Hoàn thành task cuối cùng của một story = hoàn thành story -> bắt buộc nghiệm thu đủ tiêu chí. */
+function isLastOpen(us, exceptId) { return taskList().filter(t => t.us === us && t.id !== exceptId).every(t => t.status === 'done'); }
+async function setTaskStatus(id, status, accepted) {
+  const t = S.tasks.get(id); if (!t || t.status === status) return;
+  if (!S.me) { render(S.tab); openLogin(() => setTaskStatus(id, status, accepted)); return; }
+  if (!canEdit(t)) { lockedMsg(t); render(S.tab); return; }
+  if (status === 'done' && !accepted && isLastOpen(t.us, id) && !acState(t.us).ok) {
+    openAcceptance(t.us, { taskId: id, onOk: () => setTaskStatus(id, status, true) });
+    return;
+  }
+  const r = await act('setStatus', { id, status }, { onNeedAcceptance: () => openAcceptance(t.us, { taskId: id, onOk: () => setTaskStatus(id, status, true) }) });
+  if (!r) render(S.tab);
+}
+
+/* ---------- tabs ---------- */
+const TABS = ['overview', 'backlog', 'board', 'tasks', 'issues', 'ai', 'log', 'guide'];
+function openTab(tab, push = true) {
+  if (!TABS.includes(tab)) tab = 'overview';
+  S.tab = tab;
+  document.querySelectorAll('.tab').forEach(b => b.setAttribute('aria-selected', String(b.dataset.tab === tab)));
+  TABS.forEach(t => { $('#p-' + t).hidden = t !== tab; });
+  if (push) { try { history.replaceState(null, '', '#' + tab); } catch (e) {} }
+  render(tab);
+}
+document.querySelectorAll('.tab').forEach(b => b.addEventListener('click', () => openTab(b.dataset.tab)));
+
+/* ---------- render: overview ---------- */
+function renderOverview() {
+  const el = $('#p-overview');
+  if (!S.ready) { el.innerHTML = emptyState(); return; }
+  const all = taskList();
+  const act = S.settings.activeSprint;
+  const sts = sprintTasks(act);
+  const estAll = sum(all, t => t.est), doneAll = sum(all, doneH);
+  const estS = sum(sts, t => t.est), remS = sum(sts, remain);
+  const late = all.filter(isLate);
+  const openIss = [...S.issues.values()].filter(i => i.status !== 'closed');
+  const d = dayOf(act);
+  const dayTxt = d < 1 ? `bắt đầu sau ${1 - d} ngày` : d <= 14 ? `ngày ${d}/14` : `đã quá hạn ${d - 14} ngày`;
+  const doneCount = sts.filter(t => t.status === 'done').length;
+
+  el.innerHTML = `
+  <div class="kpis">
+    <div class="kpi"><span class="lab">Tiến độ dự án</span><span class="val">${Math.round(estAll ? doneAll / estAll * 100 : 0)}<small>%</small></span>
+      <div class="bar"><i style="width:${estAll ? doneAll / estAll * 100 : 0}%"></i></div><span class="note mono">${fmtH(doneAll)} / ${fmtH(estAll)} giờ</span></div>
+    <div class="kpi"><span class="lab">Sprint ${act} · ${dayTxt}</span><span class="val">${doneCount}<small> / ${sts.length} task xong</small></span>
+      <div class="bar done"><i style="width:${sts.length ? doneCount / sts.length * 100 : 0}%"></i></div><span class="note">Còn <b class="num">${fmtH(remS)}</b> / ${fmtH(estS)} giờ việc</span></div>
+    <div class="kpi ${late.length ? 'alert' : ''}"><span class="lab">Task quá hạn</span><span class="val">${late.length}</span>
+      <span class="note">${late.length ? 'Sprint đã hết ngày mà task chưa xong' : 'Không có task nào trễ'}</span></div>
+    <div class="kpi ${openIss.length ? 'alert' : ''}"><span class="lab">Lỗi đang mở</span><span class="val">${openIss.length}</span>
+      <span class="note">${S.issues.size} lỗi đã ghi nhận</span></div>
+  </div>
+  <div class="grid2">
+    <div class="card">
+      <div class="card-h"><h2>Biểu đồ Burndown</h2>
+        <div class="toolbar"><div class="seg" id="bdSeg">${[1,2,3,4,5].map(n => `<button type="button" data-n="${n}" aria-pressed="${n === bdSprint()}">S${n}</button>`).join('')}</div>
+        <button class="btn sm primary" id="btnRecord" type="button">Ghi số liệu</button></div></div>
+      ${burndownBlock(bdSprint())}
+    </div>
+    <div class="card">
+      <div class="card-h"><h2>Khối lượng Sprint ${act}</h2><span class="sub">giờ còn lại của từng người</span></div>
+      <div class="members">${MEMBERS.map(m => {
+        const mt = sts.filter(t => t.assignee === m.name);
+        const est = sum(mt, t => t.est), rem = sum(mt, remain);
+        const open = mt.filter(t => t.status !== 'done').length;
+        return `<div class="mem">${avatar(m.name)}<div><div class="nm">${esc(m.name)}${m.name === S.me ? '<span class="me-tag">Bạn</span>' : ''}</div>
+          <div class="meta">${m.role} · ${open} task chưa xong</div>
+          <div class="bar" style="margin-top:5px"><i style="width:${est ? (est - rem) / est * 100 : 0}%;background:${m.color}"></i></div></div>
+          <div class="hrs mono">${fmtH(rem)}h<br><span class="sub">/ ${fmtH(est)}h</span></div></div>`;
+      }).join('')}</div>
+      <div class="card-h" style="margin:18px 0 8px"><h2>Cần chú ý</h2></div>
+      ${attention(sts)}
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-h"><h2>Lộ trình 5 Sprint</h2><span class="sub">Mỗi Sprint 2 tuần · thanh tiến độ tính theo giờ đã làm</span></div>
+    <div class="timeline">${[1,2,3,4,5].map(n => {
+      const ts = sprintTasks(n); const est = sum(ts, t => t.est), done = sum(ts, doneH);
+      const allDone = ts.length && ts.every(t => t.status === 'done');
+      const lateN = ts.filter(isLate).length;
+      const chip = allDone ? '<span class="chip st-done">Hoàn thành</span>' : n === act ? (lateN ? '<span class="chip st-late">Đang chạy · trễ hạn</span>' : '<span class="chip st-doing">Đang chạy</span>') : n < act ? '<span class="chip st-late">Chưa xong</span>' : '<span class="chip st-todo">Chưa bắt đầu</span>';
+      return `<div class="tl ${n === act ? 'active' : ''}"><div><div class="nm">Sprint ${n}</div><div class="dt">${fmt(sprintStart(n))} – ${fmt(sprintEnd(n))}</div></div>
+        <div class="goal">${esc(GOALS[n - 1])}</div>
+        <div class="pr">${chip}<div class="bar"><i style="width:${est ? done / est * 100 : 0}%"></i></div><span class="mono">${fmtH(done)} / ${fmtH(est)} giờ</span></div></div>`;
+    }).join('')}</div>
+  </div>`;
+  el.querySelectorAll('#bdSeg button').forEach(b => b.addEventListener('click', () => { S.bdSprint = +b.dataset.n; renderOverview(); }));
+  $('#btnRecord').addEventListener('click', openRecord);
+  el.querySelectorAll('[data-open-task]').forEach(b => b.addEventListener('click', () => openTask(b.dataset.openTask)));
+  el.querySelectorAll('[data-open-story]').forEach(b => b.addEventListener('click', () => openStory(b.dataset.openStory)));
+}
+const bdSprint = () => S.bdSprint || S.settings.activeSprint;
+function attention(sts) {
+  const items = [];
+  const act = S.settings.activeSprint;
+  const waiting = STORIES.filter(s => s.sprint === act && storyStatus(s.id).key === 'review');
+  sts.filter(isLate).forEach(t => items.push([t, 'Quá hạn', 'st-late']));
+  sts.filter(t => t.status === 'doing' && !isLate(t)).forEach(t => items.push([t, `Đang làm · còn ${fmtH(remain(t))}h`, 'st-doing']));
+  const wHTML = waiting.map(s => { const a = acState(s.id); return `<li><span class="l"><span class="tid">${s.id}</span>${esc(s.title)}<span class="cell-note">Task đã xong hết, tiêu chí ${a.done}/${a.total}</span></span><button class="btn sm" type="button" data-open-story="${s.id}"><span class="chip st-review" style="background:none;padding:0">Nghiệm thu</span></button></li>`; }).join('');
+  if (!items.length && !waiting.length) return '<p class="sub">Không có việc nào cần chú ý trong Sprint này.</p>';
+  if (!items.length) return `<ul class="attn">${wHTML}</ul>`;
+  return `<ul class="attn">${wHTML}${items.slice(0, 7).map(([t, l, c]) => `<li><span class="l"><span class="tid">${t.id}</span>${esc(t.name)}<span class="cell-note">${esc(t.assignee)}</span></span>
+    <button class="btn sm" type="button" data-open-task="${t.id}"><span class="chip ${c}" style="background:none;padding:0">${l}</span></button></li>`).join('')}</ul>
+    ${items.length > 7 ? `<p class="sub" style="margin:8px 0 0">và ${items.length - 7} việc khác, xem ở tab Tất cả công việc.</p>` : ''}`;
+}
+
+/* ---------- burndown ---------- */
+function liveDayOf(n) { const d = dayOf(n); return d < 1 ? 0 : Math.min(14, d); }
+function burndownBlock(n) {
+  const ts = sprintTasks(n);
+  const total = sum(ts, t => t.est);
+  const live = sum(ts, remain);
+  const pts = (S.burndown[n] && S.burndown[n].points) || {};
+  const days = Object.keys(pts).map(Number).filter(d => d >= 1 && d <= 14).sort((a, b) => a - b);
+  const ideal = d => total * (14 - d) / 13;
+  const ld = liveDayOf(n), dRaw = dayOf(n);
+  const W = 640, H = 300, L = 48, R = 16, T = 16, B = 46;
+  const yMax = Math.max(total, live, ...days.map(d => +pts[d] || 0), 10);
+  const step = yMax > 100 ? 40 : yMax > 40 ? 20 : 10;
+  const top = Math.ceil(yMax / step) * step;
+  const x = d => L + (d - 1) * (W - L - R) / 13;
+  const y = v => T + (1 - v / top) * (H - T - B);
+  let g = '';
+  for (let v = 0; v <= top; v += step) g += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)" stroke-width="1"/><text x="${L - 8}" y="${y(v) + 4}" text-anchor="end">${v}</text>`;
+  for (let d = 1; d <= 14; d++) g += `<text x="${x(d)}" y="${H - B + 16}" text-anchor="middle">${d}</text>`;
+  if (dRaw >= 1 && dRaw <= 14) g += `<line x1="${x(ld)}" x2="${x(ld)}" y1="${T}" y2="${H - B}" stroke="var(--accent)" stroke-dasharray="2 3"/><text x="${x(ld)}" y="${T + 10}" text-anchor="middle" style="fill:var(--accent)">hôm nay</text>`;
+  g += `<text class="axis-title" x="${(L + W - R) / 2}" y="${H - 6}" text-anchor="middle">Ngày trong Sprint</text>`;
+  g += `<text class="axis-title" transform="translate(12 ${(T + H - B) / 2}) rotate(-90)" text-anchor="middle">Giờ việc còn lại</text>`;
+  g += `<line x1="${x(1)}" y1="${y(ideal(1))}" x2="${x(14)}" y2="${y(0)}" stroke="var(--ideal)" stroke-width="2" stroke-dasharray="6 5"/>`;
+  // recorded history: only days up to the live day (later days cannot have happened yet)
+  const hist = ld ? days.filter(d => d <= ld) : [];
+  if (hist.length) {
+    g += `<polyline fill="none" stroke="var(--actual)" stroke-width="2.6" stroke-linejoin="round" points="${hist.map(d => x(d) + ',' + y(+pts[d])).join(' ')}"/>`;
+    hist.forEach(d => { g += `<circle cx="${x(d)}" cy="${y(+pts[d])}" r="3.2" fill="var(--actual)" stroke="var(--actual)" stroke-width="2"><title>Ngày ${d}: đã ghi ${pts[d]} giờ (kế hoạch ${fmtH(ideal(d))})</title></circle>`; });
+  }
+  // live point from task data
+  if (ld && total) {
+    const lastH = hist.filter(d => d < ld).slice(-1)[0];
+    if (lastH) g += `<line x1="${x(lastH)}" y1="${y(+pts[lastH])}" x2="${x(ld)}" y2="${y(live)}" stroke="var(--actual)" stroke-width="2" stroke-dasharray="4 4"/>`;
+    g += `<circle cx="${x(ld)}" cy="${y(live)}" r="6" fill="var(--surface)" stroke="var(--actual)" stroke-width="2.5"><title>Hiện tại: còn ${fmtH(live)} giờ theo dữ liệu task</title></circle>`;
+    g += `<text x="${Math.min(x(ld) + 10, W - R - 92)}" y="${Math.max(y(live) - 10, T + 24)}" style="fill:var(--actual);font-weight:600">hiện tại ${fmtH(live)}h</text>`;
+  }
+  let verdict;
+  const remainTxt = `${fmtH(live)} / ${fmtH(total)} giờ`;
+  if (!total) verdict = `<div class="verdict neutral">Sprint ${n} chưa có task nào.</div>`;
+  else if (!ld) verdict = `<div class="verdict neutral">Sprint ${n} bắt đầu ngày ${fmtY(sprintStart(n))}, chưa có số liệu thực tế. Đã làm ${fmtH(total - live)} giờ trước ngày bắt đầu.</div>`;
+  else if (live < 0.05) verdict = `<div class="verdict good">Sprint ${n} đã xong toàn bộ ${fmtH(total)} giờ việc.</div>`;
+  else if (dRaw > 14) verdict = `<div class="verdict bad">Sprint ${n} đã hết ngày (${fmtY(sprintEnd(n))}) nhưng còn ${remainTxt} chưa xong. Chuyển task còn lại sang Sprint sau hoặc dời lịch ở "Lịch dự án".</div>`;
+  else {
+    const diff = live - ideal(ld);
+    verdict = Math.abs(diff) < 1 ? `<div class="verdict good">Ngày ${ld}: còn ${remainTxt}, đúng kế hoạch.</div>`
+      : diff > 0 ? `<div class="verdict bad">Ngày ${ld}: còn ${remainTxt}, kế hoạch là ${fmtH(ideal(ld))} giờ. Nhóm đang chậm ${fmtH(diff)} giờ.</div>`
+      : `<div class="verdict good">Ngày ${ld}: còn ${remainTxt}, ít hơn kế hoạch ${fmtH(-diff)} giờ. Nhóm đang nhanh hơn dự kiến.</div>`;
+  }
+  const rec = ld && pts[ld] !== undefined ? +pts[ld] : null;
+  const mismatch = rec !== null && Math.abs(rec - live) >= 0.5
+    ? `<div class="notice">Số đã ghi cho ngày ${ld} là ${fmtH(rec)} giờ, khác dữ liệu task hiện tại (${fmtH(live)} giờ). Bấm "Ghi số liệu" để cập nhật.</div>` : '';
+  return `<div class="bd-wrap">${verdict}${mismatch}
+    <svg class="bd-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Biểu đồ burndown Sprint ${n}">${g}</svg>
+    <ul class="howto">
+      <li><span class="sw ideal"></span><span><b>Đường nét đứt</b>: kế hoạch. Giờ việc giảm đều mỗi ngày, từ ${fmtH(total)} giờ về 0 vào ngày 14.</span></li>
+      <li><span class="sw"></span><span><b>Đường đỏ</b>: số liệu đã ghi từng ngày. <b>Vòng tròn rỗng</b>: giờ còn lại hiện tại, tính trực tiếp từ dữ liệu task nên luôn khớp với bảng công việc.</span></li>
+      <li><span class="sw dot"></span><span><b>Đỏ nằm trên nét đứt</b> là đang chậm, <b>nằm dưới</b> là đang nhanh. Khi Sprint đang trong lịch, Google Sheets tự ghi số liệu mỗi lần có người cập nhật task và mỗi tối lúc 23h.</span></li>
+    </ul></div>`;
+}
+function openRecord() {
+  const n = bdSprint();
+  const live = sum(sprintTasks(n), remain);
+  const pts = (S.burndown[n] && S.burndown[n].points) || {};
+  const days = Object.keys(pts).map(Number).sort((a, b) => a - b);
+  const d = Math.max(1, liveDayOf(n) || 1);
+  modal(`Số liệu Burndown · Sprint ${n}`, `
+    <p class="sub" style="margin:0">Số giờ còn lại lấy trực tiếp từ dữ liệu task của Sprint ${n} (hiện còn <b>${fmtH(live)} giờ</b>), nên không cần gõ tay. Ngày 1 là ${fmtY(sprintStart(n))}.</p>
+    <div class="fields">
+      <div class="field"><label for="rDay">Ghi cho ngày (1–14)</label><input id="rDay" type="number" min="1" max="14" value="${d}"></div>
+      <div class="field"><label>Giờ việc còn lại</label><input type="text" value="${fmtH(live)} giờ" readonly></div>
+    </div>
+    <div><b>Đã ghi (${days.length})</b>${days.length ? `<ul class="attn" style="margin-top:6px">${days.map(k => `<li><span class="l"><span class="tid">Ngày ${k}</span>${fmtY(sprintStart(n) + (k - 1) * DAY)} · ${fmtH(+pts[k])} giờ</span><button class="btn sm danger" type="button" data-delpt="${k}">Xóa</button></li>`).join('')}</ul>` : '<p class="sub" style="margin:4px 0 0">Chưa có số liệu nào.</p>'}</div>`,
+    `${S.leader ? '' : '<span class="left sub">Chỉ nhóm trưởng ghi bù hoặc xóa số liệu.</span>'}<button class="btn" type="button" data-close>Đóng</button><button class="btn primary" type="button" id="rSave" ${S.me && !S.leader ? 'disabled' : ''}>Ghi ${fmtH(live)} giờ</button>`);
+  $('#rSave').addEventListener('click', async () => {
+    const day = Math.round(+$('#rDay').value);
+    if (!(day >= 1 && day <= 14)) { toast('Ngày phải từ 1 đến 14.', true); return; }
+    if (await act('recordBurndown', { sprint: n, day })) closeModal();
+  });
+  document.querySelectorAll('[data-delpt]').forEach(b => b.addEventListener('click', async () => {
+    if (!b.dataset.armed) { b.dataset.armed = '1'; b.textContent = 'Bấm lần nữa'; return; }
+    if (await act('deleteBurndown', { sprint: n, day: +b.dataset.delpt })) closeModal();
+  }));
+}
+/* Auto-record today's remaining hours for a sprint that is within its dates, after a viewer changes a task. */
+/* Apps Script tự ghi số liệu Burndown mỗi khi có task thay đổi, và mỗi tối lúc 23h. */
+function autoRecord() {}
+
+/* ---------- render: backlog ---------- */
+function renderBacklog() {
+  const el = $('#p-backlog');
+  const q = (S.f.bq || '').toLowerCase();
+  const rows = STORIES.filter(s => !q || (s.id + ' ' + s.title + ' ' + s.story).toLowerCase().includes(q));
+  let html = `<div class="card"><div class="card-h"><h2>Product Backlog</h2><span class="sub">30 User Story · ${sum(STORIES, s => s.sp)} Story Point · ${sum(STORIES, s => s.eff)} giờ. Bấm vào tên story để xem tiêu chí chấp nhận và các task.</span></div>
+    <div class="toolbar" style="margin-bottom:12px"><input type="search" id="bq" placeholder="Tìm theo mã hoặc tên story…" value="${esc(S.f.bq || '')}" aria-label="Tìm story"></div>
+    <div class="tbl-wrap"><table class="g"><thead><tr><th>Sprint</th><th>Theme / Epic</th><th>US</th><th>User Story</th><th>MoSCoW</th><th>SP</th><th>Giờ</th><th>Tiến độ</th><th>Trạng thái</th><th>Đầu mối</th></tr></thead><tbody>`;
+  if (!rows.length) html += `<tr><td colspan="10"><div class="empty"><h3>Không tìm thấy story</h3>Thử từ khóa khác.</div></td></tr>`;
+  rows.forEach((s, i) => {
+    const firstSp = i === 0 || rows[i - 1].sprint !== s.sprint;
+    const firstTh = firstSp || rows[i - 1].theme !== s.theme;
+    const lastSp = i === rows.length - 1 || rows[i + 1].sprint !== s.sprint;
+    const spanSp = rows.filter(r => r.sprint === s.sprint).length;
+    const spanTh = rows.filter(r => r.sprint === s.sprint && r.theme === s.theme).length;
+    const st = S.ready ? storyStatus(s.id) : { key: 'todo', label: '—', pct: 0 };
+    html += `<tr class="${lastSp ? 'lastgrp' : ''}">
+      ${firstSp ? `<td class="grp grp-sp" rowspan="${spanSp}">Sprint ${s.sprint}<span class="dt">${fmt(sprintStart(s.sprint))} – ${fmt(sprintEnd(s.sprint))}</span></td>` : ''}
+      ${firstTh ? `<td class="grp theme-cell" rowspan="${spanTh}"><b>${esc(s.theme)}</b>${esc(s.epic)}</td>` : ''}
+      <td class="mono" style="color:var(--accent);font-weight:600">${s.id}</td>
+      <td><button class="linklike" type="button" data-story="${s.id}"><span class="tt">${esc(s.title)}</span></button></td>
+      <td><span class="moscow ${s.prio}">${s.prio}</span></td>
+      <td class="num">${s.sp}</td><td class="num">${s.eff}</td>
+      <td style="min-width:110px"><div class="bar ${st.key === 'done' ? 'done' : ''}"><i style="width:${st.pct * 100}%"></i></div><span class="sub num">${Math.round(st.pct * 100)}%</span></td>
+      <td><span class="chip st-${st.key}">${st.label}</span>${S.ready ? (() => { const a = acState(s.id); return `<span class="cell-note mono">TC ${a.done}/${a.total}</span>`; })() : ''}</td>
+      <td style="white-space:nowrap">${esc(s.lead)}</td></tr>`;
+  });
+  html += `</tbody></table></div></div>`;
+  el.innerHTML = html;
+  const bq = $('#bq'); bq.addEventListener('input', () => { S.f.bq = bq.value; const p = bq.selectionStart; renderBacklog(); const n = $('#bq'); n.focus(); n.setSelectionRange(p, p); });
+  el.querySelectorAll('[data-story]').forEach(b => b.addEventListener('click', () => openStory(b.dataset.story)));
+}
+function accChecklist(id, local) {
+  const st = acState(id, local);
+  const row = (kind, i, text, on) => `<li><label class="${on ? 'on' : ''}"><input type="checkbox" data-acc="${kind}:${i}" ${on ? 'checked' : ''} ${S.readOnly ? 'disabled' : ''}><span>${esc(text)}</span></label></li>`;
+  return `<div class="acc-head"><b>Tiêu chí chấp nhận</b><span class="acc-count">${st.acDone}/${st.items.length}</span></div>
+    <ul class="acc">${st.items.map((x, i) => row('ac', i, x, st.acOn[i])).join('')}</ul>
+    <div class="acc-head" style="margin-top:10px"><b>Definition of Done</b><span class="acc-count">${st.dodDone}/${DOD.length}</span></div>
+    <ul class="acc">${DOD.map((x, i) => row('dod', i, x, st.dodOn[i])).join('')}</ul>
+    ${st.high.length ? `<div class="acc-block bad" style="margin-top:10px">Còn ${st.high.length} lỗi mức Cao đang mở (${st.high.map(x => esc(x.code)).join(', ')}). Phải đóng lỗi ở tab Rủi ro &amp; lỗi trước khi nghiệm thu.</div>` : ''}
+    ${st.by || st.at ? `<p class="sub" style="margin:8px 0 0">Cập nhật lần cuối${st.by ? ' bởi ' + esc(st.by) : ''}${st.at ? ' lúc ' + esc(st.at) : ''}</p>` : ''}`;
+}
+function wireChecklist(root, id, local, after) {
+  root.querySelectorAll('[data-acc]').forEach(cb => cb.addEventListener('change', async () => {
+    const [kind, i] = cb.dataset.acc.split(':');
+    if (!S.me) { cb.checked = !cb.checked; openLogin(); return; }
+    local[kind] = Object.assign({}, local[kind] || {}, { [i]: cb.checked });
+    local._pending = (local._pending || 0) + 1;
+    after();
+    const r = await act('setAcceptance', { us: id, kind, idx: +i, on: cb.checked }, { quiet: true });
+    local._pending--;
+    if (!r) local[kind][i] = !cb.checked;
+    if (!local._pending) { const fresh = S.acceptance[id] || { ac: {}, dod: {} }; local.ac = Object.assign({}, fresh.ac); local.dod = Object.assign({}, fresh.dod); local.by = fresh.by; local.at = fresh.at; }
+    after();
+  }));
+}
+function openAcceptance(id, { taskId, onOk }) {
+  const s = STORY[id];
+  const local = JSON.parse(JSON.stringify(S.acceptance[id] || { ac: {}, dod: {} }));
+  modal(`Nghiệm thu ${s.id} · ${s.title}`, `
+    <p class="sub" style="margin:0">${esc(taskId)} là task cuối cùng của ${s.id}. Hoàn thành task này nghĩa là hoàn thành cả User Story, nên cần xác nhận story đã đạt <b>đủ</b> tiêu chí chấp nhận và Definition of Done. Thiếu tiêu chí nào thì chưa hoàn thành được.</p>
+    <div id="accBox"></div>`,
+    `<button class="btn" type="button" id="accCancel">Để sau</button><button class="btn primary" type="button" id="accOk" disabled>Xác nhận hoàn thành</button>`);
+  const draw = () => {
+    const box = $('#accBox'); if (!box) return;
+    const st = acState(id, local);
+    box.innerHTML = accChecklist(id, local) + `<div class="acc-block ${st.ok ? 'good' : 'bad'}" style="margin-top:10px">${st.ok ? 'Đã đạt đủ tiêu chí, có thể hoàn thành.' : `Còn thiếu ${st.total - st.done} tiêu chí${st.high.length ? ' và lỗi mức Cao chưa đóng' : ''}.`}</div>`;
+    const ok = $('#accOk'); if (ok) ok.disabled = !st.ok;
+    wireChecklist(box, id, local, draw);
+  };
+  draw();
+  $('#accCancel').addEventListener('click', () => { closeModal(); render(S.tab); toast(`Chưa hoàn thành: ${s.id} cần đạt đủ tiêu chí chấp nhận.`, true); });
+  $('#accOk').addEventListener('click', () => { if (!acState(id, local).ok) return; closeModal(); onOk(); });
+}
+
+function openStory(id) {
+  const s = STORY[id]; const ts = taskList().filter(t => t.us === id); const st = storyStatus(id);
+  modal(`${s.id} · ${s.title}`, `
+    <div class="toolbar"><span class="chip st-${st.key}">${st.label}</span><span class="moscow ${s.prio}">${s.prio}</span><span class="sub">Sprint ${s.sprint} · ${s.sp} SP · ${s.eff} giờ · Đầu mối ${esc(s.lead)}</span></div>
+    <div class="story-block">${esc(s.story)}</div>
+    <div id="storyAcc"></div>
+    <div class="sub">Phụ thuộc: ${esc(s.dep)} · ${esc(s.theme)} › ${esc(s.epic)}</div>
+    <div><b>Task (${ts.length})</b><ul class="attn" style="margin-top:6px">${ts.map(t => `<li><span class="l"><span class="tid">${t.id}</span>${esc(t.name)}<span class="cell-note">${esc(t.assignee)} · ${fmtH(doneH(t))}/${fmtH(t.est)}h</span></span>${stChip(t)}</li>`).join('') || '<li>Chưa có task.</li>'}</ul></div>`,
+    `<button class="btn" type="button" data-close>Đóng</button><button class="btn" type="button" id="aiForStory">AI gợi ý task</button><button class="btn primary" type="button" id="addForStory">Thêm task cho story này</button>`);
+  const local = JSON.parse(JSON.stringify(S.acceptance[id] || { ac: {}, dod: {} }));
+  const drawAcc = () => { const b = $('#storyAcc'); if (!b) return; b.innerHTML = accChecklist(id, local); wireChecklist(b, id, local, drawAcc); };
+  drawAcc();
+  $('#addForStory').addEventListener('click', () => openTask(null, { us: id, sprint: s.sprint }));
+  $('#aiForStory').addEventListener('click', () => { closeModal(); AI.sugUs = id; openTab('ai'); runSuggest(); });
+}
+
+/* ---------- render: board ---------- */
+function renderBoard() {
+  const el = $('#p-board');
+  if (!S.ready) { el.innerHTML = emptyState(); return; }
+  const n = S.boardSprint || S.settings.activeSprint;
+  let ts = sprintTasks(n);
+  if (S.f.mine && S.me) ts = ts.filter(t => t.assignee === S.me);
+  const cols = [['todo', 'Chưa làm', 'var(--todo)'], ['doing', 'Đang làm', 'var(--doing)'], ['done', 'Hoàn thành', 'var(--done)']];
+  el.innerHTML = `<div class="card"><div class="card-h"><div><h2>Sprint Board · Sprint ${n}</h2><span class="sub">${esc(GOALS[n - 1])}</span></div>
+    <div class="toolbar"><div class="seg" id="bSeg">${[1,2,3,4,5].map(k => `<button type="button" data-n="${k}" aria-pressed="${k === n}">Sprint ${k}</button>`).join('')}</div>
+    <label class="check"><input type="checkbox" id="bMine" ${S.f.mine ? 'checked' : ''} ${S.me ? '' : 'disabled'}> Chỉ việc của tôi</label>
+    <button class="btn sm primary" type="button" id="bAdd">+ Thêm task</button></div></div>
+    <p class="sub" style="margin:0 0 12px">Kéo thẻ sang cột khác để đổi trạng thái, hoặc bấm vào thẻ để sửa. Chỉ người được giao hoặc nhóm trưởng kéo được thẻ (thẻ mờ là việc của người khác). Task cùng User Story được gom chung một khối. Viền đỏ là quá hạn, viền xanh là việc của bạn.</p>
+    <div class="board">${cols.map(([k, label, c]) => {
+      const ct = ts.filter(t => t.status === k);
+      const groups = [];
+      ct.forEach(t => { const g = groups[groups.length - 1]; if (g && g.us === t.us) g.items.push(t); else groups.push({ us: t.us, items: [t] }); });
+      return `<div class="col" data-col="${k}"><div class="col-h"><h3 style="color:${c}">${label}</h3><span class="mono">${ct.length} task · ${fmtH(sum(ct, remain))}h còn</span></div>
+        ${groups.map(g => `<div class="usgrp"><div class="usgrp-h"><span class="id">${g.us}</span><span class="tt">${esc((STORY[g.us] || {}).title || '')}</span><span class="sub mono">${g.items.length}</span></div>
+          ${g.items.map(t => `<button type="button" class="tcard ${isLate(t) ? 'late' : t.assignee === S.me ? 'mine' : ''} ${canEdit(t) ? '' : 'locked'}" draggable="${canEdit(t)}" data-id="${t.id}" ${canEdit(t) ? '' : 'title="Chỉ người được giao hoặc nhóm trưởng kéo được thẻ này"'}>
+            <span class="nm">${esc(t.name)}</span>${avatar(t.assignee)}
+            <span class="meta"><span class="mono">${t.id}</span><span>${esc(t.type)}</span><span class="mono">${fmtH(doneH(t))}/${fmtH(t.est)}h</span>${isLate(t) ? '<span class="chip st-late">Quá hạn</span>' : ''}</span></button>`).join('')}</div>`).join('') || `<div class="col-empty">Kéo thẻ vào đây</div>`}
+      </div>`;
+    }).join('')}</div></div>`;
+  el.querySelectorAll('#bSeg button').forEach(b => b.addEventListener('click', () => { S.boardSprint = +b.dataset.n; renderBoard(); }));
+  $('#bMine').addEventListener('change', e => { S.f.mine = e.target.checked; renderBoard(); });
+  $('#bAdd').addEventListener('click', () => openTask(null, { sprint: n }));
+  el.querySelectorAll('.tcard').forEach(c => {
+    c.addEventListener('click', () => openTask(c.dataset.id));
+    c.addEventListener('dragstart', e => { e.dataTransfer.setData('text/plain', c.dataset.id); e.dataTransfer.effectAllowed = 'move'; c.classList.add('dragging'); });
+    c.addEventListener('dragend', () => c.classList.remove('dragging'));
+  });
+  el.querySelectorAll('.col').forEach(col => {
+    col.addEventListener('dragover', e => { e.preventDefault(); col.classList.add('over'); });
+    col.addEventListener('dragleave', () => col.classList.remove('over'));
+    col.addEventListener('drop', e => { e.preventDefault(); col.classList.remove('over'); const id = e.dataTransfer.getData('text/plain'); if (id) setTaskStatus(id, col.dataset.col); });
+  });
+}
+
+/* ---------- render: tasks table ---------- */
+function filtered() {
+  const f = S.f, q = f.q.toLowerCase();
+  return taskList().filter(t =>
+    (!f.sprint || t.sprint === +f.sprint) && (!f.member || t.assignee === f.member) &&
+    (!f.status || stateOf(t) === f.status) && (!f.mine || !S.me || t.assignee === S.me) &&
+    (!q || (t.id + ' ' + t.us + ' ' + t.name + ' ' + ((STORY[t.us] || {}).title || '')).toLowerCase().includes(q)));
+}
+function renderTasks() {
+  const el = $('#p-tasks');
+  if (!S.ready) { el.innerHTML = emptyState(); return; }
+  const rows = filtered();
+  const f = S.f;
+  let html = `<div class="card"><div class="card-h"><h2>Tất cả công việc</h2><span class="sub">${rows.length} task · ${fmtH(sum(rows, doneH))}/${fmtH(sum(rows, t => t.est))} giờ. Sprint và User Story trùng nhau được gộp thành một ô.</span></div>
+    <div class="toolbar" style="margin-bottom:12px">
+      <input type="search" id="fq" placeholder="Tìm task, mã US…" value="${esc(f.q)}" aria-label="Tìm công việc">
+      <select id="fs" aria-label="Lọc Sprint"><option value="">Tất cả Sprint</option>${[1,2,3,4,5].map(n => `<option value="${n}" ${+f.sprint === n ? 'selected' : ''}>Sprint ${n}</option>`).join('')}</select>
+      <select id="fm" aria-label="Lọc người phụ trách"><option value="">Tất cả thành viên</option>${MEMBERS.map(m => `<option ${f.member === m.name ? 'selected' : ''}>${esc(m.name)}</option>`).join('')}</select>
+      <select id="fst" aria-label="Lọc trạng thái"><option value="">Mọi trạng thái</option>${[['todo','Chưa làm'],['doing','Đang làm'],['done','Hoàn thành'],['late','Quá hạn']].map(([k, l]) => `<option value="${k}" ${f.status === k ? 'selected' : ''}>${l}</option>`).join('')}</select>
+      <label class="check"><input type="checkbox" id="fmine" ${f.mine ? 'checked' : ''} ${S.me ? '' : 'disabled'}> Việc của tôi</label>
+      <button class="btn sm primary" type="button" id="tAdd">+ Thêm task</button>
+    </div>
+    <div class="tbl-wrap"><table class="g"><thead><tr><th>Sprint</th><th>User Story</th><th>Mã</th><th>Tên công việc</th><th>Loại</th><th>Người phụ trách</th><th>Giờ đã làm / ước tính</th><th>Trạng thái</th><th></th></tr></thead><tbody>`;
+  if (!rows.length) html += `<tr><td colspan="9"><div class="empty"><h3>Không có công việc phù hợp</h3>Bỏ bớt bộ lọc hoặc thêm task mới.</div></td></tr>`;
+  rows.forEach((t, i) => {
+    const firstSp = i === 0 || rows[i - 1].sprint !== t.sprint;
+    const firstUs = firstSp || rows[i - 1].us !== t.us;
+    const lastUs = i === rows.length - 1 || rows[i + 1].us !== t.us || rows[i + 1].sprint !== t.sprint;
+    const spanSp = rows.filter(r => r.sprint === t.sprint).length;
+    const spanUs = rows.filter(r => r.sprint === t.sprint && r.us === t.us).length;
+    const s = stateOf(t); const est = +t.est || 0, done = doneH(t);
+    html += `<tr class="${t.assignee === S.me ? 'mine' : ''} ${lastUs ? 'lastgrp' : ''}">
+      ${firstSp ? `<td class="grp grp-sp" rowspan="${spanSp}">Sprint ${t.sprint}<span class="dt">${fmt(sprintStart(t.sprint))} – ${fmt(sprintEnd(t.sprint))}</span></td>` : ''}
+      ${firstUs ? `<td class="grp grp-us" rowspan="${spanUs}"><button class="linklike" type="button" data-story="${t.us}"><span class="id">${t.us}</span><span class="tt">${esc((STORY[t.us] || {}).title || '')}</span></button></td>` : ''}
+      <td class="mono" style="color:var(--ink-3)">${t.id}</td>
+      <td><span class="cell-name">${esc(t.name)}</span>${t.note ? `<span class="cell-note">${esc(t.note)}</span>` : ''}</td>
+      <td class="nw">${esc(t.type)}</td>
+      <td style="white-space:nowrap"><span style="display:inline-flex;gap:8px;align-items:center">${avatar(t.assignee)}${esc(t.assignee)}</span></td>
+      <td><div class="hrs-cell"><span class="mono"><input type="number" min="0" step="0.5" value="${done}" data-hours="${t.id}" aria-label="Giờ đã làm ${t.id}" ${canEdit(t) ? '' : 'disabled title="Chỉ người được giao hoặc nhóm trưởng"'}> / ${fmtH(est)}h</span>
+        <div class="bar ${t.status === 'done' ? 'done' : ''}"><i style="width:${est ? Math.min(done / est, 1) * 100 : 0}%"></i></div></div></td>
+      <td><select class="stsel st-${s}" data-status="${t.id}" aria-label="Trạng thái ${t.id}" ${canEdit(t) ? '' : 'disabled title="Chỉ người được giao hoặc nhóm trưởng"'}>${Object.entries(ST).map(([k, l]) => `<option value="${k}" ${t.status === k ? 'selected' : ''}>${l}</option>`).join('')}</select>${s === 'late' ? '<div class="sub" style="color:var(--late)">Quá hạn</div>' : ''}</td>
+      <td><button class="btn sm" type="button" data-edit="${t.id}">${canEdit(t) ? 'Sửa' : 'Xem'}</button></td></tr>`;
+  });
+  html += `</tbody></table></div></div>`;
+  el.innerHTML = html;
+  const fq = $('#fq');
+  fq.addEventListener('input', () => { S.f.q = fq.value; const p = fq.selectionStart; renderTasks(); const n = $('#fq'); n.focus(); n.setSelectionRange(p, p); });
+  $('#fs').addEventListener('change', e => { S.f.sprint = e.target.value; renderTasks(); });
+  $('#fm').addEventListener('change', e => { S.f.member = e.target.value; renderTasks(); });
+  $('#fst').addEventListener('change', e => { S.f.status = e.target.value; renderTasks(); });
+  $('#fmine').addEventListener('change', e => { S.f.mine = e.target.checked; renderTasks(); });
+  $('#tAdd').addEventListener('click', () => openTask(null, { sprint: +S.f.sprint || S.settings.activeSprint }));
+  el.querySelectorAll('[data-story]').forEach(b => b.addEventListener('click', () => openStory(b.dataset.story)));
+  el.querySelectorAll('[data-edit]').forEach(b => b.addEventListener('click', () => openTask(b.dataset.edit)));
+  el.querySelectorAll('[data-status]').forEach(sel => sel.addEventListener('change', () => setTaskStatus(sel.dataset.status, sel.value)));
+  el.querySelectorAll('[data-hours]').forEach(inp => inp.addEventListener('change', async () => {
+    const t = S.tasks.get(inp.dataset.hours); const v = Math.max(0, +inp.value || 0);
+    if (!t || v === +t.done) return;
+    if (S.me && !canEdit(t)) { lockedMsg(t); inp.value = t.done; return; }
+    if (t.status !== 'done' && v >= (+t.est || 0) && v > 0) toast(`${t.id} đã đủ giờ ước tính. Nếu xong, hãy chuyển sang Hoàn thành.`);
+    if (!(await act('setHours', { id: t.id, done: v }))) inp.value = t.done;
+  }));
+}
+
+/* ---------- task editor ---------- */
+function openTask(id, preset = {}) {
+  const t = id ? S.tasks.get(id) : null;
+  const v = t || { sprint: preset.sprint || S.settings.activeSprint, us: preset.us || '', name: '', type: 'Lập trình', assignee: S.me || MEMBERS[0].name, est: 4, done: 0, status: 'todo', note: '' };
+  const storyOpts = STORIES.map(s => `<option value="${s.id}" ${v.us === s.id ? 'selected' : ''}>${s.id} · ${esc(s.title)}</option>`).join('');
+  modal(t ? `Sửa ${t.id}` : 'Thêm công việc', `
+    <div class="fields">
+      <div class="field full"><label for="eName">Tên công việc</label><input id="eName" value="${esc(v.name)}" placeholder="Ví dụ: Lập trình API đăng nhập"></div>
+      <div class="field"><label for="eSprint">Sprint</label><select id="eSprint">${[1,2,3,4,5].map(n => `<option value="${n}" ${v.sprint === n ? 'selected' : ''}>Sprint ${n}</option>`).join('')}</select></div>
+      <div class="field"><label for="eUs">User Story</label><select id="eUs">${storyOpts}</select></div>
+      <div class="field"><label for="eType">Loại</label><select id="eType">${TYPES.map(x => `<option ${v.type === x ? 'selected' : ''}>${x}</option>`).join('')}</select></div>
+      <div class="field"><label for="eWho">Người phụ trách</label><select id="eWho">${MEMBERS.map(m => `<option ${v.assignee === m.name ? 'selected' : ''}>${esc(m.name)}</option>`).join('')}</select></div>
+      <div class="field"><label for="eEst">Giờ ước tính</label><input id="eEst" type="number" min="0" step="0.5" value="${v.est}"></div>
+      <div class="field"><label for="eDone">Giờ đã làm</label><input id="eDone" type="number" min="0" step="0.5" value="${v.done || 0}"></div>
+      <div class="field"><label for="eSt">Trạng thái</label><select id="eSt">${Object.entries(ST).map(([k, l]) => `<option value="${k}" ${v.status === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
+      <div class="field full"><label for="eNote">Ghi chú</label><textarea id="eNote" placeholder="Vướng mắc, link PR, lỗi liên quan…">${esc(v.note || '')}</textarea></div>
+    </div>`,
+    `${t && S.leader ? `<span class="left"><button class="btn danger" type="button" id="eDel">Xóa task</button></span>` : t && S.me && !canEdit(t) ? `<span class="left sub">Chỉ ${esc(t.assignee)} hoặc nhóm trưởng sửa được task này.</span>` : ''}<button class="btn" type="button" data-close>Hủy</button><button class="btn primary" type="button" id="eSave">${t ? 'Lưu thay đổi' : 'Thêm task'}</button>`);
+  if (t && $('#eDel')) {
+    const del = $('#eDel');
+    del.addEventListener('click', async () => {
+      if (!del.dataset.armed) { del.dataset.armed = '1'; del.textContent = 'Bấm lần nữa để xóa'; return; }
+      if (await act('deleteTask', { id: t.id })) closeModal();
+    });
+  }
+  $('#eSave').addEventListener('click', async () => {
+    const data = { name: $('#eName').value.trim(), sprint: +$('#eSprint').value, us: $('#eUs').value, type: $('#eType').value,
+      assignee: $('#eWho').value, est: Math.max(0, +$('#eEst').value || 0), done: Math.max(0, +$('#eDone').value || 0), status: $('#eSt').value, note: $('#eNote').value.trim() };
+    if (!data.name) { toast('Hãy nhập tên công việc.', true); $('#eName').focus(); return; }
+    if (t && S.me && !canEdit(t)) { lockedMsg(t); return; }
+    const send = async () => {
+      const r = await act('saveTask', { task: Object.assign({ id: t ? t.id : '' }, data) }, { onNeedAcceptance: () => openAcceptance(data.us, { taskId: t ? t.id : 'task mới', onOk: send }) });
+      if (r) closeModal();
+    };
+    if (data.status === 'done' && (!t || t.status !== 'done') && isLastOpen(data.us, t && t.id) && !acState(data.us).ok) {
+      openAcceptance(data.us, { taskId: t ? t.id : 'task mới', onOk: send });
+      return;
+    }
+    send();
+  });
+}
+
+/* ---------- issues & risks ---------- */
+function renderIssues() {
+  const el = $('#p-issues');
+  const iss = [...S.issues.values()].sort((a, b) => String(a.code).localeCompare(String(b.code)));
+  const lvl = (p, i) => { const m = { 'Thấp': 1, 'Trung bình': 2, 'Cao': 3 }; const sc = m[p] * m[i]; return sc >= 6 ? 'Cao' : sc >= 3 ? 'Trung bình' : 'Thấp'; };
+  el.innerHTML = `
+  <div class="card"><div class="card-h"><h2>Lỗi và vấn đề phát sinh</h2><button class="btn sm primary" type="button" id="iAdd">+ Ghi nhận lỗi</button></div>
+    ${!S.ready ? emptyState() : `<div class="tbl-wrap"><table class="g"><thead><tr><th>Mã</th><th>Vấn đề</th><th>US</th><th>Mức độ</th><th>Người xử lý</th><th>Ngày báo</th><th>Trạng thái</th><th></th></tr></thead><tbody>
+    ${iss.map(i => `<tr><td class="mono">${esc(i.code)}</td><td><span class="cell-name">${esc(i.title)}</span><span class="cell-note">${esc(i.fix || '')}</span></td><td class="mono">${esc(i.us)}</td>
+      <td class="lvl-${esc(String(i.severity).split(' ')[0])}">${esc(i.severity)}</td><td>${esc(i.owner)}</td><td class="mono">${i.reported ? fmtY(parseD(i.reported)) : ''}</td>
+      <td>${i.status === 'closed' ? `<span class="chip st-done">Đã đóng${i.resolved ? ' ' + fmt(parseD(i.resolved)) : ''}</span>` : '<span class="chip st-late">Đang mở</span>'}</td>
+      <td><button class="btn sm" type="button" data-iss="${esc(i.id)}">${i.status === 'closed' ? 'Mở lại' : 'Đóng lỗi'}</button></td></tr>`).join('') || '<tr><td colspan="8"><div class="empty">Chưa có lỗi nào được ghi nhận.</div></td></tr>'}
+    </tbody></table></div>`}
+  </div>
+  <div class="card"><div class="card-h"><h2>Nhật ký rủi ro</h2><span class="sub">Sửa trực tiếp trong sheet "Rủi ro" của Google Sheets</span><span class="sub">Mức độ = Xác suất × Ảnh hưởng (Thấp 1, Trung bình 2, Cao 3): từ 6 là Cao, 3–5 là Trung bình</span></div>
+    <div class="tbl-wrap"><table class="g"><thead><tr><th>Mã</th><th>Rủi ro</th><th>Xác suất</th><th>Ảnh hưởng</th><th>Mức độ</th><th>Biện pháp</th><th>Phụ trách</th><th>Trạng thái</th></tr></thead><tbody>
+    ${RISKS.map(r => { const l = lvl(r[3], r[4]); return `<tr><td class="mono">${r[0]}</td><td><span class="cell-name">${esc(r[1])}</span><span class="cell-note">${esc(r[2])}</span></td><td>${r[3]}</td><td>${r[4]}</td><td class="lvl-${l.split(' ')[0]}">${l}</td><td>${esc(r[5])}</td><td style="white-space:nowrap">${esc(r[6])}</td><td>${r[7]}</td></tr>`; }).join('')}
+    </tbody></table></div></div>`;
+  const add = $('#iAdd'); if (add) add.addEventListener('click', openIssue);
+  el.querySelectorAll('[data-iss]').forEach(b => b.addEventListener('click', async () => {
+    const i = S.issues.get(b.dataset.iss); if (!i) return;
+    const closing = i.status !== 'closed';
+    await act('toggleIssue', { code: i.code });
+  }));
+}
+function openIssue() {
+  modal('Ghi nhận lỗi mới', `<div class="fields">
+    <div class="field full"><label for="iT">Mô tả lỗi</label><input id="iT" placeholder="Ví dụ: Nút đăng nhập không phản hồi trên iPhone"></div>
+    <div class="field"><label for="iUs">User Story liên quan</label><select id="iUs">${STORIES.map(s => `<option value="${s.id}">${s.id} · ${esc(s.title)}</option>`).join('')}</select></div>
+    <div class="field"><label for="iSev">Mức độ</label><select id="iSev"><option>Cao</option><option selected>Trung bình</option><option>Thấp</option></select></div>
+    <div class="field"><label for="iOwn">Người xử lý</label><select id="iOwn">${MEMBERS.map(m => `<option>${esc(m.name)}</option>`).join('')}</select></div>
+    <div class="field full"><label for="iFix">Hướng xử lý</label><input id="iFix"></div></div>`,
+    `<button class="btn" type="button" data-close>Hủy</button><button class="btn primary" type="button" id="iSave">Lưu</button>`);
+  $('#iSave').addEventListener('click', async () => {
+    const title = $('#iT').value.trim(); if (!title) { toast('Hãy mô tả lỗi.', true); return; }
+    const us = $('#iUs').value;
+    const ok = await act('addIssue', { issue: { title, us, sprint: STORY[us].sprint, severity: $('#iSev').value, owner: $('#iOwn').value, fix: $('#iFix').value.trim() } });
+    if (ok) closeModal();
+  });
+}
+
+/* ---------- guide ---------- */
+function renderGuide() {
+  const G = [
+    ['Tổng quan', 'Tiến độ chung, biểu đồ Burndown, khối lượng từng người và các việc cần chú ý của Sprint đang chạy.'],
+    ['Product Backlog', '30 User Story chia theo 5 Sprint. Bấm tên story để xem tiêu chí chấp nhận và các task con.'],
+    ['Sprint Board', 'Bảng Kanban: kéo thẻ giữa Chưa làm, Đang làm, Hoàn thành. Task cùng story nằm chung một khối.'],
+    ['Tất cả công việc', 'Bảng chi tiết như sheet Excel, ô Sprint và User Story trùng nhau được gộp. Sửa giờ đã làm và trạng thái ngay trong bảng.'],
+    ['Rủi ro & lỗi', 'Lỗi phát sinh trong lúc làm (ghi mới, đóng lỗi) và nhật ký rủi ro của dự án.'],
+    ['Trợ lý AI', 'Tóm tắt Daily Scrum, gợi ý chia task cho một User Story và hỏi đáp về dự án. AI (Gemini) chạy qua Apps Script, đọc dữ liệu thật trên Google Sheets.'],
+    ['Nhật ký', 'Mọi thao tác (đổi trạng thái, giờ, thêm/xóa task, nghiệm thu, lỗi, lịch) đều được ghi tên người làm và thời gian vào sheet Log.'],
+    ['Đăng nhập', 'Chọn tên và nhập PIN riêng. Chỉ người được giao task hoặc nhóm trưởng mới đổi được trạng thái, giờ làm của task đó. Chưa đăng nhập thì chỉ xem.'],
+  ];
+  const T = [
+    ['Sprint', 'Một vòng làm việc 2 tuần. Cuối mỗi Sprint có phần mềm chạy được để demo.'],
+    ['User Story', 'Yêu cầu viết từ góc nhìn người dùng: Là ai, muốn gì, để làm gì.'],
+    ['Story Point (SP)', 'Độ khó tương đối của story (1-2-3-5-8), dùng để so sánh, không phải số giờ.'],
+    ['MoSCoW', 'Must: bắt buộc. Should: nên có. Could: có thì tốt. Won\'t: chưa làm ở phiên bản này.'],
+    ['Giờ còn lại', 'Giờ ước tính trừ giờ đã làm. Tổng giờ còn lại mỗi ngày là một điểm trên Burndown.'],
+    ['Quá hạn', 'Task chưa xong khi Sprint của nó đã qua ngày kết thúc. Sprint chưa tới thì không tính quá hạn.'],
+    ['Burndown', 'Biểu đồ giờ việc còn lại theo ngày. Vòng tròn rỗng là số hiện tại tính từ dữ liệu task. Đường thực tế nằm trên đường kế hoạch là đang chậm.'],
+    ['Definition of Done', 'Story chỉ tính là xong khi code đã review, đạt tiêu chí chấp nhận, kiểm thử đạt và demo được.'],
+    ['Nghiệm thu', 'Khi hoàn thành task cuối cùng của một story, trang bắt tích đủ tiêu chí chấp nhận và Definition of Done, và không còn lỗi mức Cao đang mở. Chưa đủ thì không cho hoàn thành. Story đã xong task nhưng thiếu tiêu chí hiện "Chờ nghiệm thu".'],
+  ];
+  $('#p-guide').innerHTML = `<div class="card"><div class="card-h"><h2>Trang này có gì</h2></div><div class="gloss">${G.map(([a, b]) => `<div><b>${a}</b><p>${b}</p></div>`).join('')}</div></div>
+    <div class="card"><div class="card-h"><h2>Thuật ngữ</h2></div><div class="gloss">${T.map(([a, b]) => `<div><b>${a}</b><p>${b}</p></div>`).join('')}</div></div>
+    <div class="card"><div class="card-h"><h2>Dữ liệu được lưu ở đâu</h2></div><p style="margin:0;color:var(--ink-2)">Mọi dữ liệu nằm trong Google Sheets của nhóm (các sheet Tasks, User Story, Nghiệm thu, Lỗi, Rủi ro, Burndown, Log, Tổng hợp). Website chỉ đọc và ghi vào đó qua Apps Script, nên Sheets luôn khớp với web; trang tự tải lại dữ liệu mới mỗi 30 giây. Giảng viên mở Google Sheets (hoặc kết nối từ Excel) để xem số liệu và nhật ký mà không cần ai nhập tay.</p></div>`;
+}
+
+/* ---------- project settings ---------- */
+$('#btnProject').addEventListener('click', () => {
+  modal('Lịch dự án', `<p class="sub" style="margin:0">Sprint đang chạy quyết định task nào được tính quá hạn. Đổi ngày bắt đầu thì ngày của cả 5 Sprint tự dời theo.</p>
+    <div class="fields"><div class="field"><label for="sAct">Sprint đang chạy</label><select id="sAct">${[1,2,3,4,5].map(n => `<option value="${n}" ${S.settings.activeSprint === n ? 'selected' : ''}>Sprint ${n}</option>`).join('')}</select></div>
+    <div class="field"><label for="sStart">Ngày bắt đầu dự án</label><input id="sStart" type="date" value="${esc(S.settings.projectStart)}"></div></div>
+    <div class="tbl-wrap"><table class="g" style="min-width:0"><thead><tr><th>Sprint</th><th>Bắt đầu</th><th>Kết thúc</th></tr></thead><tbody>${[1,2,3,4,5].map(n => `<tr><td>Sprint ${n}</td><td class="mono">${fmtY(sprintStart(n))}</td><td class="mono">${fmtY(sprintEnd(n))}</td></tr>`).join('')}</tbody></table></div>`,
+    `${S.leader ? '' : '<span class="left sub">Chỉ nhóm trưởng đổi được lịch.</span>'}<button class="btn" type="button" data-close>Hủy</button><button class="btn primary" type="button" id="sSave" ${S.me && !S.leader ? 'disabled' : ''}>Lưu</button>`);
+  $('#sSave').addEventListener('click', async () => {
+    const data = { activeSprint: +$('#sAct').value, projectStart: $('#sStart').value || S.settings.projectStart };
+    if (await act('setSettings', { settings: data })) closeModal();
+  });
+});
+
+/* ---------- me ---------- */
+function updateLoginBtn() {
+  const b = $('#btnLogin'); if (!b) return;
+  b.textContent = S.me ? S.me + (S.leader ? ' · Nhóm trưởng' : '') + ' · Đăng xuất' : 'Đăng nhập';
+  b.classList.toggle('in', !!S.me);
+}
+function logout(silent) {
+  S.me = ''; S.pin = ''; S.leader = false; S.f.mine = false;
+  store.del('lms.me'); store.del('lms.pin');
+  updateLoginBtn(); renderAll();
+  if (!silent) toast('Đã đăng xuất');
+}
+function openLogin(after) {
+  if (!MEMBERS.length) { toast('Chưa tải được danh sách thành viên.', true); return; }
+  modal('Đăng nhập', `<p class="sub" style="margin:0">Chọn tên của bạn và nhập PIN nhóm trưởng đã gửi riêng. Mọi thao tác sẽ được ghi tên bạn và thời gian vào sheet Log.</p>
+    <div class="fields">
+      <div class="field"><label for="lgName">Thành viên</label><select id="lgName">${MEMBERS.map(m => `<option ${m.name === store.get('lms.lastName') ? 'selected' : ''}>${esc(m.name)}</option>`).join('')}</select></div>
+      <div class="field"><label for="lgPin">PIN</label><input id="lgPin" type="password" inputmode="numeric" autocomplete="current-password" maxlength="8"></div>
+      <label class="check field full"><span><input type="checkbox" id="lgRemember" checked> Ghi nhớ trên máy này</span></label>
+    </div><p class="login-err" id="lgErr"></p>`,
+    `<button class="btn" type="button" data-close>Hủy</button><button class="btn primary" type="button" id="lgGo">Đăng nhập</button>`);
+  const pin = $('#lgPin'); pin.focus();
+  const go = async () => {
+    const name = $('#lgName').value, p = pin.value.trim();
+    if (!/^\d{4,8}$/.test(p)) { $('#lgErr').textContent = 'PIN gồm 4–8 chữ số.'; return; }
+    const btn = $('#lgGo'); btn.disabled = true; btn.textContent = 'Đang kiểm tra…';
+    let r;
+    try { r = await apiPost({ action: 'login', user: name, pin: p }); } catch (e) { r = { ok: false, error: 'Không kết nối được Google Sheets.' }; }
+    if (!r.ok) { $('#lgErr').textContent = r.error || 'Đăng nhập không thành công.'; btn.disabled = false; btn.textContent = 'Đăng nhập'; pin.select(); return; }
+    S.me = name; S.pin = p; S.leader = !!r.me.leader;
+    store.set('lms.lastName', name);
+    if ($('#lgRemember').checked) { store.set('lms.me', name); store.set('lms.pin', p); } else { store.sset('lms.me', name); store.sset('lms.pin', p); }
+    closeModal(); updateLoginBtn(); renderAll(); toast('Xin chào ' + name);
+    if (after) after();
+  };
+  $('#lgGo').addEventListener('click', go);
+  pin.addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
+}
+$('#btnLogin').addEventListener('click', () => { if (S.me) logout(); else openLogin(); });
+if (CONFIG.SHEET_URL) { const a = $('#lnkSheet'); a.href = CONFIG.SHEET_URL; a.hidden = false; }
+
+/* ---------- modal ---------- */
+let lastFocus = null;
+function modal(title, body, foot) {
+  lastFocus = document.activeElement;
+  $('#modal-root').innerHTML = `<div class="modal" id="mdl"><div class="dialog" role="dialog" aria-modal="true" aria-labelledby="mdlT">
+    <div class="dialog-h"><h3 id="mdlT">${esc(title)}</h3><button class="x" type="button" data-close aria-label="Đóng">×</button></div>
+    <div class="dialog-b">${body}</div><div class="dialog-f">${foot}</div></div></div>`;
+  const m = $('#mdl');
+  m.addEventListener('click', e => { if (e.target === m || e.target.closest('[data-close]')) closeModal(); });
+  const first = m.querySelector('.dialog-b input, .dialog-b select, .dialog-f .primary'); if (first) first.focus();
+}
+function closeModal() { $('#modal-root').innerHTML = ''; if (lastFocus && lastFocus.focus) lastFocus.focus(); }
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('#mdl')) closeModal(); });
+
+/* ---------- export ---------- */
+$('#btnExport').addEventListener('click', () => {
+  const head = ['Sprint', 'US', 'User Story', 'Mã task', 'Tên task', 'Loại', 'Người phụ trách', 'Giờ ước tính', 'Giờ đã làm', 'Giờ còn lại', 'Trạng thái', 'Ghi chú'];
+  const cell = v => { let s = String(v ?? ''); if (/^[=+\-@]/.test(s)) s = "'" + s; return '"' + s.replace(/"/g, '""') + '"'; };
+  const lines = [head.map(cell).join(',')].concat(taskList().map(t => [t.sprint, t.us, (STORY[t.us] || {}).title, t.id, t.name, t.type, t.assignee, t.est, doneH(t), remain(t), stateOf(t) === 'late' ? 'Quá hạn' : ST[t.status], t.note].map(cell).join(',')));
+  const blob = new Blob(['﻿' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'Nhom1_CongViec_' + new Date(TODAY).toISOString().slice(0, 10) + '.csv';
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  toast('Đã xuất file CSV');
+});
+
+/* ---------- AI assistant ---------- */
+const AI = { blocked: '', summary: '', sumBusy: false, sumCtl: null, sumNote: '',
+  chat: [], chatBusy: false, chatCtl: null, sugUs: 'US-07', sug: null, sugBusy: false, sugCtl: null, sugNote: '' };
+function aiErr(r) { return (r && r.error) || 'Trợ lý AI chưa trả lời được, thử lại sau.'; }
+function projectContext() {
+  const act = S.settings.activeSprint, d = dayOf(act);
+  const lines = [];
+  lines.push(`Hôm nay: ${fmtY(TODAY)}. Sprint đang chạy: Sprint ${act} (${fmtY(sprintStart(act))} – ${fmtY(sprintEnd(act))}), ${d < 1 ? 'chưa bắt đầu' : d <= 14 ? 'ngày ' + d + '/14' : 'đã quá ngày kết thúc ' + (d - 14) + ' ngày'}.`);
+  lines.push('Thành viên: ' + MEMBERS.map(m => m.name + ' (' + m.role + ')').join(', ') + '.');
+  lines.push('\nSPRINT (số, ngày, mục tiêu):');
+  [1,2,3,4,5].forEach(n => lines.push(`S${n} | ${fmt(sprintStart(n))}–${fmt(sprintEnd(n))} | ${GOALS[n - 1]}`));
+  lines.push('\nUSER STORY (mã | sprint | MoSCoW | SP | giờ | tên | trạng thái | tiến độ | nghiệm thu):');
+  STORIES.forEach(s => { const st = storyStatus(s.id), a = acState(s.id); lines.push(`${s.id} | S${s.sprint} | ${s.prio} | ${s.sp} | ${s.eff} | ${s.title} | ${st.label} | ${Math.round(st.pct * 100)}% | nghiệm thu ${a.done}/${a.total} tiêu chí`); });
+  lines.push('\nTASK (mã | sprint | US | tên | loại | người phụ trách | giờ ước tính | giờ đã làm | trạng thái | ghi chú):');
+  taskList().forEach(t => lines.push(`${t.id} | S${t.sprint} | ${t.us} | ${t.name} | ${t.type} | ${t.assignee} | ${t.est} | ${doneH(t)} | ${stateOf(t) === 'late' ? 'Quá hạn (' + ST[t.status] + ')' : ST[t.status]} | ${t.note || ''}`));
+  lines.push('\nLỖI (mã | US | mức độ | trạng thái | người xử lý | mô tả):');
+  [...S.issues.values()].forEach(i => lines.push(`${i.code} | ${i.us} | ${i.severity} | ${i.status === 'closed' ? 'Đã đóng' : 'Đang mở'} | ${i.owner} | ${i.title}`));
+  const total = sum(sprintTasks(act), t => t.est);
+  const pts = (S.burndown[act] && S.burndown[act].points) || {};
+  const days = Object.keys(pts).map(Number).sort((a, b) => a - b);
+  lines.push(`\nBURNDOWN Sprint ${act}: tổng ${total} giờ, kế hoạch giảm đều về 0 ở ngày 14. Thực tế đã ghi: ` + (days.length ? days.map(x => `ngày ${x}: ${pts[x]}h (kế hoạch ${fmtH(total * (14 - x) / 13)}h)`).join('; ') : 'chưa có') + `. Giờ còn lại hiện tại theo task: ${fmtH(sum(sprintTasks(act), remain))}h.`);
+  return lines.join('\n');
+}
+function setOut(id, text, cls) { const el = $(id); if (!el) return; el.textContent = text; el.classList.toggle('placeholder', !!cls); }
+
+function renderAI() {
+  const el = $('#p-ai');
+  if (!S.ready) { el.innerHTML = emptyState(); return; }
+  if (!S.aiOn) {
+    el.innerHTML = `<div class="card empty"><h3>Trợ lý AI chưa được bật</h3>Trợ lý AI dùng Gemini qua Apps Script, khóa API nằm ở phía Google nên không lộ ra trang web.<br>Nhóm trưởng mở Apps Script → Project Settings → Script Properties, thêm <b>GEMINI_API_KEY</b> (lấy miễn phí ở aistudio.google.com), rồi tải lại trang.</div>`; return;
+  }
+  const act = S.settings.activeSprint;
+  const sel = STORIES.map(s => `<option value="${s.id}" ${AI.sugUs === s.id ? 'selected' : ''}>${s.id} · ${esc(s.title)} (S${s.sprint})</option>`).join('');
+  el.innerHTML = `
+  ${AI.blocked ? `<div class="notice">${esc(AI.blocked)}</div>` : ''}
+  <p class="sub" style="margin:0">AI (Gemini) đọc dữ liệu đang có trên Google Sheets (task, story, lỗi, Burndown) để trả lời. Cần đăng nhập để dùng, mỗi lần dùng được ghi vào Nhật ký. Hãy kiểm tra lại kết quả trước khi dùng.</p>
+  <div class="ai-grid">
+    <div class="card">
+      <div class="card-h"><h2>Tóm tắt Daily Scrum</h2><span class="sub">Sprint ${act}</span></div>
+      <p class="sub" style="margin:0 0 10px">Bản tóm tắt ngắn để đọc trong buổi họp 15 phút hoặc dán vào nhóm chat: đã xong gì, đang làm gì, ai đang vướng, hôm nay cần ưu tiên gì.</p>
+      <div class="ai-out ${AI.summary ? '' : 'placeholder'}" id="sumOut">${AI.summary ? esc(AI.summary) : 'Bấm "Tạo tóm tắt" để AI viết bản tóm tắt từ số liệu hiện tại.'}</div>
+      <div class="ai-actions">
+        <button class="btn primary" type="button" id="sumGo" ${AI.sumBusy || AI.blocked ? 'disabled' : ''}>${AI.summary ? 'Tạo lại' : 'Tạo tóm tắt'}</button>
+        <button class="btn" type="button" id="sumStop" ${AI.sumBusy ? '' : 'hidden'}>Dừng</button>
+        <button class="btn" type="button" id="sumCopy" ${AI.summary && !AI.sumBusy ? '' : 'hidden'}>Sao chép</button>
+        <span class="ai-note" id="sumNote">${esc(AI.sumNote)}</span>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-h"><h2>Hỏi đáp về dự án</h2>${AI.chat.length ? '<button class="btn sm" type="button" id="chatClear">Xóa hội thoại</button>' : ''}</div>
+      <div class="chat" id="chatBox">${AI.chat.length ? AI.chat.map(m => `<div class="msg ${m.role === 'user' ? 'user' : 'bot'}">${esc(m.content)}</div>`).join('') : '<p class="sub" style="margin:0">Hỏi bất cứ điều gì về tiến độ, công việc, lỗi của nhóm. Ví dụ:</p>'}</div>
+      ${AI.chat.length ? '' : `<div class="suggest-chips">${['Sprint 1 còn những việc gì chưa xong?', 'Ai đang có nhiều việc nhất?', 'Nhóm đang chậm bao nhiêu so với kế hoạch?', 'US-05 đang ở đâu?'].map(q => `<button type="button" data-q="${esc(q)}">${esc(q)}</button>`).join('')}</div>`}
+      <form class="chat-form" id="chatForm"><input id="chatIn" autocomplete="off" placeholder="Nhập câu hỏi…" aria-label="Câu hỏi" ${AI.blocked ? 'disabled' : ''}>
+        <button class="btn primary" type="submit" ${AI.chatBusy || AI.blocked ? 'disabled' : ''}>Gửi</button>
+        <button class="btn" type="button" id="chatStop" ${AI.chatBusy ? '' : 'hidden'}>Dừng</button></form>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-h"><h2>Gợi ý chia task cho User Story</h2><span class="sub">AI đề xuất, nhóm duyệt rồi mới thêm</span></div>
+    <div class="toolbar"><select id="sugUs" aria-label="Chọn User Story" style="flex:1 1 280px;min-width:0">${sel}</select>
+      <button class="btn primary" type="button" id="sugGo" ${AI.sugBusy || AI.blocked ? 'disabled' : ''}>Gợi ý task</button>
+      <button class="btn" type="button" id="sugStop" ${AI.sugBusy ? '' : 'hidden'}>Dừng</button></div>
+    <div id="sugBox" style="margin-top:12px">${sugHTML()}</div>
+  </div>`;
+  wireAI();
+  const cb = $('#chatBox'); if (cb) cb.scrollTop = cb.scrollHeight;
+}
+function sugHTML() {
+  if (AI.sugBusy) return '<div class="ai-out placeholder">Đang suy nghĩ… AI đang đọc tiêu chí chấp nhận và khối lượng của nhóm.</div>';
+  if (AI.sugNote && !AI.sug) return `<p class="ai-note err">${esc(AI.sugNote)}</p>`;
+  if (!AI.sug) return '<p class="sub" style="margin:0">Chọn một User Story rồi bấm "Gợi ý task". AI chia story thành các task phân tích, thiết kế, lập trình, kiểm thử, ước tính giờ và đề xuất người làm dựa trên khối lượng hiện tại.</p>';
+  const s = STORY[AI.sug.us];
+  const tot = sum(AI.sug.items, x => x.est);
+  return `<p class="sub" style="margin:0 0 8px">${AI.sug.items.length} task đề xuất cho <b>${s.id} · ${esc(s.title)}</b>, tổng ${fmtH(tot)} giờ (story ước tính ${s.eff} giờ). Bỏ chọn task không cần, sửa người làm hoặc số giờ, rồi bấm thêm.</p>
+    <div style="display:grid;gap:8px">${AI.sug.items.map((x, i) => `<div class="sug"><input type="checkbox" data-sug-on="${i}" ${x.on ? 'checked' : ''} aria-label="Chọn task ${i + 1}">
+      <div><b>${esc(x.name)}</b><span class="why">${esc(x.type)} · ${esc(x.reason || '')}</span></div>
+      <div class="ctl"><select data-sug-who="${i}" aria-label="Người phụ trách">${MEMBERS.map(m => `<option ${m.name === x.assignee ? 'selected' : ''}>${esc(m.name)}</option>`).join('')}</select>
+      <span class="sub"><input type="number" min="0.5" step="0.5" value="${x.est}" data-sug-est="${i}" style="width:60px" aria-label="Giờ ước tính"> giờ</span></div></div>`).join('')}</div>
+    <div class="ai-actions"><button class="btn primary" type="button" id="sugAdd">Thêm ${AI.sug.items.filter(x => x.on).length} task vào Sprint ${s.sprint}</button><button class="btn" type="button" id="sugDrop">Bỏ gợi ý</button><span class="ai-note">${esc(AI.sugNote)}</span></div>`;
+}
+function wireAI() {
+  const on = (id, ev, fn) => { const x = $(id); if (x) x.addEventListener(ev, fn); };
+  on('#sumGo', 'click', runSummary);
+  on('#sumStop', 'click', () => AI.sumCtl && AI.sumCtl.abort());
+  on('#sumCopy', 'click', async () => {
+    try { await navigator.clipboard.writeText(AI.summary); toast('Đã sao chép tóm tắt'); }
+    catch (e) { const r = document.createRange(); r.selectNodeContents($('#sumOut')); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r); toast('Đã bôi đen nội dung, bấm Ctrl+C để sao chép'); }
+  });
+  on('#chatForm', 'submit', e => { e.preventDefault(); const v = $('#chatIn').value.trim(); if (v) sendChat(v); });
+  on('#chatStop', 'click', () => AI.chatCtl && AI.chatCtl.abort());
+  on('#chatClear', 'click', () => { AI.chat = []; renderAI(); });
+  document.querySelectorAll('[data-q]').forEach(b => b.addEventListener('click', () => sendChat(b.dataset.q)));
+  on('#sugUs', 'change', e => { AI.sugUs = e.target.value; });
+  on('#sugGo', 'click', runSuggest);
+  on('#sugStop', 'click', () => AI.sugCtl && AI.sugCtl.abort());
+  on('#sugDrop', 'click', () => { AI.sug = null; AI.sugNote = ''; $('#sugBox').innerHTML = sugHTML(); wireAI(); });
+  on('#sugAdd', 'click', addSuggested);
+  document.querySelectorAll('[data-sug-on]').forEach(c => c.addEventListener('change', () => { AI.sug.items[+c.dataset.sugOn].on = c.checked; const b = $('#sugAdd'); if (b) b.textContent = `Thêm ${AI.sug.items.filter(x => x.on).length} task vào Sprint ${STORY[AI.sug.us].sprint}`; }));
+  document.querySelectorAll('[data-sug-who]').forEach(c => c.addEventListener('change', () => { AI.sug.items[+c.dataset.sugWho].assignee = c.value; }));
+  document.querySelectorAll('[data-sug-est]').forEach(c => c.addEventListener('change', () => { AI.sug.items[+c.dataset.sugEst].est = Math.max(0.5, +c.value || 0.5); }));
+}
+
+async function runSummary() {
+  if (AI.sumBusy) return;
+  if (!S.me) { openLogin(runSummary); return; }
+  AI.sumBusy = true; AI.sumNote = ''; AI.sumCtl = new AbortController(); renderAI();
+  setOut('#sumOut', 'Đang suy nghĩ…', true);
+  const act_ = S.settings.activeSprint;
+  const prompt = `Dựa trên dữ liệu dự án bên dưới, viết bản tóm tắt Daily Scrum cho Sprint ${act_} để đọc trong buổi họp hằng ngày và dán vào nhóm chat.
+
+Yêu cầu:
+- Văn bản thuần, không dùng markdown (không dùng #, **), gạch đầu dòng bằng "- ".
+- Đúng 5 phần, mỗi phần một dòng tiêu đề viết hoa: ĐÃ XONG, ĐANG LÀM, ĐANG VƯỚNG / QUÁ HẠN, ƯU TIÊN HÔM NAY (gợi ý cho từng người), TIẾN ĐỘ.
+- Gọi task bằng mã + tên ngắn, ghi tên người phụ trách. Phần TIẾN ĐỘ nêu số giờ còn lại so với kế hoạch Burndown và một câu nhận xét.
+- Chỉ dùng số liệu có trong dữ liệu, không bịa. Tối đa khoảng 220 từ.`;
+  const r = await act('ai', { mode: 'summary', prompt, context: projectContext() }, { signal: AI.sumCtl.signal, quiet: true, silentError: true, onError: e => { AI.sumNote = aiErr(e); } });
+  if (r && r.cancelled) AI.sumNote = 'Đã dừng.';
+  else if (r && r.text) { AI.summary = r.text; AI.sumNote = 'Tạo lúc ' + new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }); }
+  AI.sumBusy = false; AI.sumCtl = null; if (S.tab === 'ai') renderAI();
+}
+
+async function sendChat(q) {
+  if (AI.chatBusy) return;
+  if (!S.me) { openLogin(() => sendChat(q)); return; }
+  AI.chat.push({ role: 'user', content: q });
+  AI.chat.push({ role: 'assistant', content: 'Đang suy nghĩ…', pending: true });
+  AI.chatBusy = true; AI.chatCtl = new AbortController(); renderAI();
+  const hist = AI.chat.filter(m => !m.pending).slice(-12).map(m => ({ role: m.role, content: m.content }));
+  const r = await act('ai', { mode: 'chat', messages: hist, context: projectContext() }, { signal: AI.chatCtl.signal, quiet: true });
+  if (r && r.text) AI.chat[AI.chat.length - 1] = { role: 'assistant', content: r.text };
+  else { AI.chat.pop(); AI.chat.pop(); }
+  AI.chatBusy = false; AI.chatCtl = null;
+  if (S.tab === 'ai') { renderAI(); const i = $('#chatIn'); if (i && !AI.blocked) i.focus(); }
+}
+
+async function runSuggest() {
+  if (AI.sugBusy) return;
+  if (!S.me) { openLogin(runSuggest); return; }
+  const s = STORY[AI.sugUs]; if (!s) return;
+  AI.sugBusy = true; AI.sug = null; AI.sugNote = ''; AI.sugCtl = new AbortController(); renderAI();
+  const existing = taskList().filter(t => t.us === s.id);
+  const load_ = MEMBERS.map(m => { const mt = sprintTasks(s.sprint).filter(t => t.assignee === m.name); return `${m.name}: ${mt.length} task, ${sum(mt, t => t.est)} giờ được giao, còn ${fmtH(sum(mt, remain))} giờ`; }).join('\n');
+  const prompt = `Chia một User Story của nhóm sinh viên 4 người thành các task.
+
+USER STORY ${s.id} (Sprint ${s.sprint}, ${s.prio}, ${s.sp} Story Point, ước tính ${s.eff} giờ): ${s.title}
+Mô tả: ${s.story}
+Tiêu chí chấp nhận:
+${s.ac}
+Phụ thuộc: ${s.dep}
+Công nghệ của nhóm: Next.js 14, TypeScript, Redux Toolkit.
+
+Task đã có cho story này (${existing.length}):
+${existing.map(t => `- ${t.name} (${t.type}, ${t.assignee}, ${t.est} giờ)`).join('\n') || '- chưa có'}
+
+Khối lượng hiện tại trong Sprint ${s.sprint}:
+${load_}
+
+Hãy đề xuất 3 đến 6 task MỚI (không trùng task đã có) để hoàn thành story và đạt mọi tiêu chí chấp nhận. Mỗi task do một người làm, 2–12 giờ, loại là một trong: Phân tích, Thiết kế, Lập trình, Kiểm thử. Có ít nhất một task Kiểm thử bám theo tiêu chí chấp nhận. Giao người sao cho khối lượng cân bằng (ưu tiên người còn ít giờ). Tổng giờ nên gần ${Math.max(4, s.eff - sum(existing, t => t.est))} giờ.
+
+Chỉ trả về một mảng JSON, mỗi phần tử: {"name": "tên task tiếng Việt, ngắn", "type": "Lập trình", "assignee": "họ tên đúng như danh sách", "est": 6, "reason": "một câu lý do, tiếng Việt"}`;
+  const r = await act('ai', { mode: 'suggest', prompt }, { signal: AI.sugCtl.signal, quiet: true, silentError: true, onError: e => { AI.sugNote = aiErr(e); } });
+  if (r && r.cancelled) AI.sugNote = 'Đã dừng.';
+  else if (r) {
+    const arr = Array.isArray(r.result) ? r.result : (r.result && Array.isArray(r.result.tasks) ? r.result.tasks : []);
+    const names = MEMBERS.map(m => m.name);
+    const items = arr.filter(x => x && x.name).slice(0, 8).map(x => ({
+      name: String(x.name).slice(0, 120), type: TYPES.includes(x.type) ? x.type : 'Lập trình',
+      assignee: names.includes(x.assignee) ? x.assignee : names[0], est: Math.min(40, Math.max(0.5, Math.round((+x.est || 4) * 2) / 2)),
+      reason: String(x.reason || '').slice(0, 200), on: true }));
+    if (!items.length) AI.sugNote = 'AI chưa đưa ra được task nào. Thử lại.';
+    else AI.sug = { us: s.id, items };
+  }
+  AI.sugBusy = false; AI.sugCtl = null; if (S.tab === 'ai') renderAI();
+}
+
+async function addSuggested() {
+  if (!AI.sug) return;
+  const s = STORY[AI.sug.us];
+  const picks = AI.sug.items.filter(x => x.on);
+  if (!picks.length) { toast('Hãy chọn ít nhất một task.', true); return; }
+  const btn = $('#sugAdd'); if (btn) btn.disabled = true;
+  const added = [];
+  for (const x of picks) {
+    const r = await act('saveTask', { task: { name: x.name, sprint: s.sprint, us: s.id, type: x.type, assignee: x.assignee, est: x.est, done: 0, status: 'todo', note: 'Gợi ý bởi AI' } }, { quiet: true });
+    if (!r) break;
+    added.push(r.id);
+  }
+  if (added.length) { toast(`Đã thêm ${added.length} task: ${added[0]}${added.length > 1 ? '–' + added[added.length - 1] : ''}`); AI.sug = null; AI.sugNote = `Đã thêm ${added.length} task vào Sprint ${s.sprint}. Xem ở tab Tất cả công việc.`; }
+  if (S.tab === 'ai') renderAI();
+}
+
+/* ---------- nhật ký (sheet Log) ---------- */
+function renderLog() {
+  const el = $('#p-log');
+  if (!S.ready) { el.innerHTML = emptyState(); return; }
+  const f = S.lf || (S.lf = { who: '', what: '' });
+  const acts = [...new Set(S.log.map(l => l.action))].sort();
+  const rows = S.log.filter(l => (!f.who || l.by === f.who) && (!f.what || l.action === f.what));
+  el.innerHTML = `<div class="card"><div class="card-h"><div><h2>Nhật ký thao tác</h2><span class="sub">Lấy từ sheet Log trên Google Sheets: ai làm gì, lúc nào, từ gì sang gì. Hiện ${rows.length} / ${S.log.length} dòng gần nhất.</span></div>
+    <div class="toolbar"><select id="lgWho" aria-label="Lọc người"><option value="">Mọi người</option>${MEMBERS.map(m => `<option ${f.who === m.name ? 'selected' : ''}>${esc(m.name)}</option>`).join('')}</select>
+    <select id="lgWhat" aria-label="Lọc thao tác"><option value="">Mọi thao tác</option>${acts.map(a => `<option ${f.what === a ? 'selected' : ''}>${esc(a)}</option>`).join('')}</select></div></div>
+    <div class="tbl-wrap"><table class="g" style="min-width:760px"><thead><tr><th>Thời gian</th><th>Người</th><th>Thao tác</th><th>Mã</th><th>Từ → Sang</th><th>Chi tiết</th></tr></thead><tbody>
+    ${rows.map(l => `<tr><td class="log-ft">${esc(l.at)}</td><td><span style="display:inline-flex;align-items:center;gap:8px;white-space:nowrap">${l.by && MEMBERS.some(m => m.name === l.by) ? avatar(l.by) : ''}${esc(l.by)}</span></td><td class="log-act">${esc(l.action)}</td><td class="mono">${esc(l.code)}</td>
+      <td>${l.from || l.to ? `<span class="sub">${esc(l.from)}</span>${l.from && l.to ? ' → ' : ''}<b>${esc(l.to)}</b>` : ''}</td><td>${esc(l.detail)}</td></tr>`).join('') || '<tr><td colspan="6"><div class="empty">Chưa có thao tác nào.</div></td></tr>'}
+    </tbody></table></div></div>`;
+  $('#lgWho').addEventListener('change', e => { f.who = e.target.value; renderLog(); });
+  $('#lgWhat').addEventListener('change', e => { f.what = e.target.value; renderLog(); });
+}
+
+/* ---------- rendering glue ---------- */
+function emptyState() {
+  if (S.offline === 'config') return `<div class="card empty setup-box"><h3>Chưa kết nối Google Sheets</h3>Mở file <b>config.js</b> và dán địa chỉ Web app của Apps Script vào <b>API_URL</b> (xem README, mục Cài đặt).</div>`;
+  if (S.offline) return `<div class="card empty"><h3>Không tải được dữ liệu từ Google Sheets</h3>Kiểm tra mạng, và kiểm tra Apps Script đã Deploy dạng Web app với quyền "Anyone". <br><span class="sub">${esc(S.loadError || '')}</span><br><button class="btn primary" type="button" onclick="location.reload()" style="margin-top:10px">Thử lại</button></div>`;
+  return `<div class="card empty"><h3>Đang tải dữ liệu từ Google Sheets…</h3>Công việc, lỗi và số liệu Burndown sẽ hiện ở đây sau vài giây.</div>`;
+}
+function render(tab) {
+  ({ overview: renderOverview, backlog: renderBacklog, board: renderBoard, tasks: renderTasks, issues: renderIssues, ai: renderAI, log: renderLog, guide: renderGuide })[tab]();
+}
+function renderAll() {
+  $('#cTasks').textContent = S.tasks.size;
+  $('#cIssues').textContent = [...S.issues.values()].filter(i => i.status !== 'closed').length;
+  const note = $('#status-note');
+  if (S.ready && !S.me) { note.hidden = false; note.className = 'notice'; note.innerHTML = 'Bạn đang xem ở chế độ chỉ đọc. Đăng nhập bằng tên và PIN để cập nhật công việc.<button class="btn sm" type="button" id="noteLogin">Đăng nhập</button>'; $('#noteLogin').addEventListener('click', () => openLogin()); }
+  else note.hidden = true;
+  if ($('#mdl')) { /* keep modal; refresh panel underneath */ }
+  if (S.tab === 'ai' && (AI.sumBusy || AI.chatBusy || AI.sugBusy || document.activeElement && document.activeElement.id === 'chatIn')) return;
+  render(S.tab);
+}
+let rq = 0;
+function schedule() { if (rq) return; rq = requestAnimationFrame(() => { rq = 0; renderAll(); }); }
+
+/* ---------- boot ---------- */
+openTab((location.hash || '').slice(1) || 'overview', false);
+updateLoginBtn();
+load();
+// Cập nhật dữ liệu người khác vừa sửa: mỗi 30 giây khi tab đang mở, và mỗi khi quay lại tab
+setInterval(() => { if (document.visibilityState === 'visible' && !S.busy) load(true); }, 30000);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && !S.busy) load(true); });
+})();
+</script>
+
+</body></html>
