@@ -155,4 +155,19 @@ t('PIN không nằm trong bất kỳ sheet nào', () => {
   const all = JSON.stringify(env.sheets.map(s => s.data));
   Object.values(PIN).forEach(p => assert(!all.includes('"' + p + '"')));
 });
+t('Tổng hợp: công thức ghi bằng setFormula, không #ERROR! trên Sheets tiếng Việt; dựng lại được', () => {
+  const check = () => {
+    const d = env.sheets.find(x => x.name === 'Tổng hợp').data;
+    const flat = [].concat(...d);
+    assert(!flat.includes('#ERROR!'), 'có ô #ERROR!');
+    assert.strictEqual(d[2][3].formula, "=COUNTIF('Tasks'!B:B,A3)");
+    assert.strictEqual(d[10][0], 'Thành viên');
+    assert(d[11][3].formula.includes('F:F,A12'));
+    assert.strictEqual(flat.filter(x => x && x.formula).length, 5 * 7 + 5 + 4 * 5);
+  };
+  check();
+  env.api.dungLaiTongHop();
+  check();
+});
+
 console.log(`\n${ok} nhóm kiểm thử đều đạt.`);

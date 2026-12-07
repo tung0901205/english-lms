@@ -16,6 +16,7 @@ function makeEnv(opts = {}) {
       getName: () => name,
       getLastRow: () => sh.data.length,
       getMaxRows: () => 1000,
+      getMaxColumns: () => 26,
       setFrozenRows: n => { sh.frozen = n; },
       setColumnWidth: () => {},
       width: () => sh.data.reduce((a, r) => Math.max(a, r.length), 0),
@@ -38,7 +39,10 @@ function makeEnv(opts = {}) {
           nr = r1 - r0 + 1; nc = c1 - c0 + 1;
         }
         const rg = {
-          setValues(v) { v.forEach((row, i) => row.forEach((x, j) => sh.set(r0 + i, c0 + j, x))); return rg; },
+          // Như Sheets bản tiếng Việt: công thức ghi bằng setValues bị đọc theo ngôn ngữ trang tính (dấu ;) nên dấu , gây #ERROR!
+          setValues(v) { v.forEach((row, i) => row.forEach((x, j) => sh.set(r0 + i, c0 + j, typeof x === 'string' && x[0] === '=' && x.includes(',') ? '#ERROR!' : x))); return rg; },
+          setFormula(f) { sh.set(r0, c0, { formula: f }); return rg; },
+          clear() { sh.data = []; sh.fmt = {}; return rg; },
           setValue(x) { for (let i = 0; i < nr; i++) for (let j = 0; j < nc; j++) sh.set(r0 + i, c0 + j, x); return rg; },
           setNumberFormat(f) { if (nr >= 500 || r0 === 1) for (let j = 0; j < nc; j++) sh.fmt[c0 + j] = f; return rg; },
           insertCheckboxes() { for (let i = 0; i < nr; i++) sh.set(r0 + i, c0, false); return rg; },
@@ -85,7 +89,7 @@ function makeEnv(opts = {}) {
   };
   vm.createContext(ctx);
   vm.runInContext(fs.readFileSync(__dirname + '/../apps-script/Seed.gs', 'utf8') + '\n' + fs.readFileSync(__dirname + '/../apps-script/Code.gs', 'utf8') +
-    '\n;this.__api={setup,doGet,doPost,ghiBurndownHangNgay,hash_,key_};', ctx);
+    '\n;this.__api={setup,doGet,doPost,ghiBurndownHangNgay,dungLaiTongHop,hash_,key_};', ctx);
   const api = ctx.__api;
   const post = body => JSON.parse(api.doPost({ postData: { contents: JSON.stringify(body) } }).content);
   const get = () => JSON.parse(api.doGet({}).content);

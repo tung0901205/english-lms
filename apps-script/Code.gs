@@ -604,6 +604,7 @@ function onOpen() {
     .addItem('Đặt / đổi PIN cho một thành viên', 'menuSetPin')
     .addItem('Ghi Burndown hôm nay', 'ghiBurndownHangNgay')
     .addItem('Cập nhật cột trạng thái User Story', 'capNhatTrangThaiStory')
+    .addItem('Dựng lại sheet Tổng hợp', 'dungLaiTongHop')
     .addToUi();
 }
 function capNhatTrangThaiStory() { recomputeStories_(); }
@@ -716,9 +717,18 @@ function setup() {
   console.log(lines.length ? 'PIN MỚI (gửi riêng từng người, PIN không lưu trong sheet):\n' + lines.join('\n') : 'Mọi thành viên đã có PIN.');
 }
 
-function buildSummary_(ss) {
+/* Menu: dựng lại sheet Tổng hợp (dùng khi sheet bị lỗi công thức hoặc lỡ tay sửa) */
+function dungLaiTongHop() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const sh = ss.getSheetByName(SH.SUMMARY);
+  if (sh) sh.getRange(1, 1, sh.getMaxRows(), sh.getMaxColumns()).clear();
+  buildSummary_(ss, true);
+  console.log('Đã dựng lại sheet Tổng hợp.');
+}
+
+function buildSummary_(ss, force) {
   let sh = ss.getSheetByName(SH.SUMMARY);
-  if (sh && sh.getLastRow() > 0) return;
+  if (sh && sh.getLastRow() > 0 && !force) return;
   if (!sh) sh = ss.insertSheet(SH.SUMMARY, 0);
   const L = c => String.fromCharCode(65 + COLS.TASKS.indexOf(c));
   const sp = L('Sprint'), stt = L('Trạng thái'), est = L('Giờ ước tính'), dh = L('Giờ tính tiến độ'), who = L('Người phụ trách');
@@ -744,13 +754,15 @@ function buildSummary_(ss) {
       '=SUMIF(' + T + who + ':' + who + ',A' + r + ',' + T + est + ':' + est + ')', '=SUMIF(' + T + who + ':' + who + ',A' + r + ',' + T + dh + ':' + dh + ')',
       '=IFERROR(G' + r + '/F' + r + ',0)']);
   });
-  sh.getRange(1, 1, rows.length, 8).setValues(rows);
+  // Chữ và số ghi bằng setValues; công thức ghi riêng bằng setFormula (luôn hiểu dấu phẩy, kể cả Sheets tiếng Việt dùng dấu ;)
+  sh.getRange(1, 1, rows.length, 8).setValues(rows.map(row => row.map(x => typeof x === 'string' && x[0] === '=' ? '' : x)));
+  rows.forEach((row, i) => row.forEach((x, j) => { if (typeof x === 'string' && x[0] === '=') sh.getRange(i + 1, j + 1).setFormula(x); }));
   sh.getRange('A1').setFontWeight('bold').setFontSize(13);
-  sh.getRange('A11').setFontWeight('bold').setFontSize(13);
-  [2, 12].forEach(r => sh.getRange(r, 1, 1, 8).setFontWeight('bold').setBackground('#14213D').setFontColor('#FFFFFF'));
+  sh.getRange('A10').setFontWeight('bold').setFontSize(13);
+  [2, 11].forEach(r => sh.getRange(r, 1, 1, 8).setFontWeight('bold').setBackground('#14213D').setFontColor('#FFFFFF'));
   sh.getRange('B3:C7').setNumberFormat('dd/mm/yyyy');
   sh.getRange('H3:H8').setNumberFormat('0%');
-  sh.getRange(13, 8, Math.max(1, rows.length - 12), 1).setNumberFormat('0%');
+  sh.getRange(12, 8, Math.max(1, rows.length - 11), 1).setNumberFormat('0%');
   sh.getRange('A8:H8').setFontWeight('bold');
   sh.setColumnWidth(1, 200);
 }
