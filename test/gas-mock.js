@@ -41,7 +41,10 @@ function makeEnv(opts = {}) {
         const rg = {
           // Như Sheets bản tiếng Việt: công thức ghi bằng setValues bị đọc theo ngôn ngữ trang tính (dấu ;) nên dấu , gây #ERROR!
           setValues(v) { v.forEach((row, i) => row.forEach((x, j) => sh.set(r0 + i, c0 + j, typeof x === 'string' && x[0] === '=' && x.includes(',') ? '#ERROR!' : x))); return rg; },
-          setFormula(f) { sh.set(r0, c0, { formula: f }); return rg; },
+          // Sheets tiếng Việt: công thức dùng dấu , là lỗi cú pháp, phải dùng ;
+          setFormula(f) { sh.set(r0, c0, f.includes(',') ? '#ERROR!' : { formula: f }); return rg; },
+          getValue() { const row = sh.data[r0 - 1] || []; const v = row[c0 - 1]; return v && v.formula === '=SUM(1;2)' ? 3 : v === undefined ? '' : v; },
+          clearContent() { sh.set(r0, c0, ''); return rg; },
           clear() { sh.data = []; sh.fmt = {}; return rg; },
           setValue(x) { for (let i = 0; i < nr; i++) for (let j = 0; j < nc; j++) sh.set(r0 + i, c0 + j, x); return rg; },
           setNumberFormat(f) { if (nr >= 500 || r0 === 1) for (let j = 0; j < nc; j++) sh.fmt[c0 + j] = f; return rg; },

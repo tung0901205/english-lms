@@ -726,6 +726,15 @@ function dungLaiTongHop() {
   console.log('Đã dựng lại sheet Tổng hợp.');
 }
 
+function formulaSep_(sh) {
+  const c = sh.getRange(1, 10);
+  c.setFormula('=SUM(1,2)');
+  SpreadsheetApp.flush();
+  const ok = c.getValue() === 3;
+  c.clearContent();
+  return ok ? ',' : ';';
+}
+
 function buildSummary_(ss, force) {
   let sh = ss.getSheetByName(SH.SUMMARY);
   if (sh && sh.getLastRow() > 0 && !force) return;
@@ -754,9 +763,10 @@ function buildSummary_(ss, force) {
       '=SUMIF(' + T + who + ':' + who + ',A' + r + ',' + T + est + ':' + est + ')', '=SUMIF(' + T + who + ':' + who + ',A' + r + ',' + T + dh + ':' + dh + ')',
       '=IFERROR(G' + r + '/F' + r + ',0)']);
   });
-  // Chữ và số ghi bằng setValues; công thức ghi riêng bằng setFormula (luôn hiểu dấu phẩy, kể cả Sheets tiếng Việt dùng dấu ;)
+  // Sheets tiếng Việt ngăn cách đối số bằng dấu ; còn tiếng Anh dùng dấu , nên thử trước để biết dùng dấu nào
+  const sep = formulaSep_(sh);
   sh.getRange(1, 1, rows.length, 8).setValues(rows.map(row => row.map(x => typeof x === 'string' && x[0] === '=' ? '' : x)));
-  rows.forEach((row, i) => row.forEach((x, j) => { if (typeof x === 'string' && x[0] === '=') sh.getRange(i + 1, j + 1).setFormula(x); }));
+  rows.forEach((row, i) => row.forEach((x, j) => { if (typeof x === 'string' && x[0] === '=') sh.getRange(i + 1, j + 1).setFormula(sep === ',' ? x : x.replace(/,/g, ';')); }));
   sh.getRange('A1').setFontWeight('bold').setFontSize(13);
   sh.getRange('A10').setFontWeight('bold').setFontSize(13);
   [2, 11].forEach(r => sh.getRange(r, 1, 1, 8).setFontWeight('bold').setBackground('#14213D').setFontColor('#FFFFFF'));

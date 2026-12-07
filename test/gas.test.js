@@ -160,9 +160,10 @@ t('Tổng hợp: công thức ghi bằng setFormula, không #ERROR! trên Sheets
     const d = env.sheets.find(x => x.name === 'Tổng hợp').data;
     const flat = [].concat(...d);
     assert(!flat.includes('#ERROR!'), 'có ô #ERROR!');
-    assert.strictEqual(d[2][3].formula, "=COUNTIF('Tasks'!B:B,A3)");
+    assert.strictEqual(d[2][3].formula, "=COUNTIF('Tasks'!B:B;A3)");
     assert.strictEqual(d[10][0], 'Thành viên');
-    assert(d[11][3].formula.includes('F:F,A12'));
+    assert(d[11][3].formula.includes('F:F;A12'));
+    assert(!d[0][9], 'ô thử J1 phải được xóa');
     assert.strictEqual(flat.filter(x => x && x.formula).length, 5 * 7 + 5 + 4 * 5);
   };
   check();
