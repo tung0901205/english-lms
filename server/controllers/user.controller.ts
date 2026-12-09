@@ -1,6 +1,7 @@
 require("dotenv").config();
 import { Request, Response, NextFunction } from "express";
 import userModel, { IUser } from "../models/user.model";
+import ActionLogModel from "../models/actionLog.model";
 import ErrorHandler from "../utils/ErrorHandler";
 import { CatchAsyncErrors } from "../middleware/catchAsyncErrors";
 import jwt, { JwtPayload, Secret } from "jsonwebtoken";
@@ -9,7 +10,7 @@ import path from "path";
 import sendMail from "../utils/sendMail";
 import { accessTokenOptions, refreshTokenOptions, sendToken } from "../utils/jwt";
 import { redis } from "../utils/redis";
-import { getUserById } from "../services/user.service";
+import { getUserById, getAllUsersService, updateUserRoleService } from "../services/user.service";
 import cloudinary from "cloudinary";
 
 interface IRegistrationBody { name: string; email: string; password?: string; avatar?: string; }
@@ -213,6 +214,22 @@ export const getUserInfo = CatchAsyncErrors(async (req: Request, res: Response, 
     }
 });
 
+export const socialAuth = CatchAsyncErrors(async (req: Request, res: Response, next: NextFunction) => {
+    try {
+        const { email, name, avatar } = req.body;
+        const user = await userModel.findOne({ email });
+        if (!user) {
+            const newUser = await userModel.create({ email, name, avatar, isVerified: true });
+            sendToken(newUser, 200, res);
+        } else {
+            if (user.isLocked) return next(new ErrorHandler("Tài khoản bị khóa", 403));
+            sendToken(user, 200, res);
+        }
+    } catch (error: any) {
+        return next(new ErrorHandler(error.message, 400));
+    }
+});
+
 export const updateUserInfo = CatchAsyncErrors(async (req: Request, res: Response, next: NextFunction) => {
     try {
         const { name } = req.body;
@@ -270,5 +287,70 @@ export const updateProfilePicture = CatchAsyncErrors(async (req: Request, res: R
         res.status(200).json({ success: true, user });
     } catch (error: any) {
         return next(new ErrorHandler(error.message, 400));
+    }
+});
+
+export const getAllUsers = CatchAsyncErrors(async (req: Request, res: Response, next: NextFunction) => {
+    try {
+        getAllUsersService(res);
+    } catch (error: any) {
+        return next(new ErrorHandler(error.message, 500));
+    }
+});
+
+export const updateUserRole = CatchAsyncErrors(async (req: Request, res: Response, next: NextFunction) => {
+    try {
+        const { id, role } = req.body;
+        updateUserRoleService(res, id.toString(), role);
+    } catch (error: any) {
+        return next(new ErrorHandler(error.message, 500));
+    }
+});
+
+export const lockUnlockUser = CatchAsyncErrors(async (req: Request, res: Response, next: NextFunction) => {
+    try {
+        const { id, reason } = req.body;
+        const user = await userModel.findById(id);
+        const adminId = req.user?._id?.toString() || "Unknown";
+
+        if (!user) return next(new ErrorHandler("Không tìm thấy người dùng", 404));
+        if (user._id.toString() === adminId) return next(new ErrorHandler("Không thể tự khóa tài khoản của chính mình", 400));
+        if (!reason) return next(new ErrorHandler("Vui lòng nhập lý do khóa/mở khóa", 400));
+
+        user.isLocked = !user.isLocked;
+        await user.save();
+
+        await ActionLogModel.create({ adminId, targetUserId: id.toString(), action: user.isLocked ? "LOCK" : "UNLOCK", reason });
+        await redis.set(id.toString(), JSON.stringify(user)); // Đồng bộ cache để block ngay lập tức
+
+        if (user.isLocked) {
+            const data = { user: { name: user.name }, reason };
+            try {
+                await sendMail({
+                    email: user.email,
+                    subject: "Thông báo khóa tài khoản",
+                    template: "lock-user.ejs",
+                    data,
+                });
+            } catch (e) {}
+        }
+
+        res.status(200).json({ success: true, message: `Tài khoản đã được ${user.isLocked ? 'khóa' : 'mở khóa'}`, user });
+    } catch (error: any) {
+        return next(new ErrorHandler(error.message, 500));
+    }
+});
+
+export const deleteUser = CatchAsyncErrors(async (req: Request, res: Response, next: NextFunction) => {
+    try {
+        const { id } = req.params;
+        const user = await userModel.findById(id);
+        if (!user) return next(new ErrorHandler("Không tìm thấy người dùng", 404));
+
+        await user.deleteOne({ _id: id });
+        await redis.del(id.toString());
+        res.status(200).json({ success: true, message: "Xóa người dùng thành công" });
+    } catch (error: any) {
+        return next(new ErrorHandler(error.message, 500));
     }
 });

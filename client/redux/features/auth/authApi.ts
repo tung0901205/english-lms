@@ -52,6 +52,27 @@ export const authApi = apiSlice.injectEndpoints({
         }
       },
     }),
+    socialAuth: builder.mutation({
+      query: (data) => ({
+        url: "social-auth",
+        method: "POST",
+        body: data,
+        credentials: "include",
+      }),
+      async onQueryStarted(arg, { dispatch, queryFulfilled }) {
+        try {
+          const result = await queryFulfilled;
+          dispatch(
+            userLoggedIn({
+              accessToken: result.data.accessToken,
+              user: result.data.user,
+            })
+          );
+        } catch (error) {
+          console.log(error);
+        }
+      },
+    }),
     logout: builder.mutation({
       query: () => ({
         url: "logout",
@@ -67,5 +88,6 @@ export const {
   useRegisterMutation,
   useActivationMutation,
   useLoginMutation,
+  useSocialAuthMutation,
   useLogoutMutation,
 } = authApi;

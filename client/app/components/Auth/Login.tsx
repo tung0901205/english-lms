@@ -2,10 +2,12 @@
 import React, { FC, useState, useEffect } from "react";
 import { useFormik } from "formik";
 import * as Yup from "yup";
-import { AiOutlineEye, AiOutlineEyeInvisible } from "react-icons/ai";
+import { AiOutlineEye, AiOutlineEyeInvisible, AiFillGithub } from "react-icons/ai";
+import { FcGoogle } from "react-icons/fc";
 import { styles } from "../../styles/style";
 import { useLoginMutation } from "@/redux/features/auth/authApi";
 import toast from "react-hot-toast";
+import { signIn } from "next-auth/react";
 
 interface Props { setRoute: (route: string) => void; setOpen: (open: boolean) => void; }
 
@@ -62,6 +64,13 @@ const Login: FC<Props> = ({ setRoute, setOpen }) => {
         </div>
         <button type="submit" className={styles.button + " !mt-8"}>Đăng nhập</button>
       </form>
+      <div className="mt-8 flex items-center justify-between border-t border-black/10 dark:border-white/10 pt-6">
+        <span className="text-xs text-neutral-500 font-medium uppercase tracking-widest bg-white dark:bg-[#0A0A0A] px-2 absolute left-1/2 -translate-x-1/2 -mt-[33px]">Hoặc</span>
+        <div className="flex w-full gap-4">
+          <button onClick={() => signIn("google")} className="flex-1 flex items-center justify-center gap-2 py-2 border border-black/10 dark:border-white/10 rounded-md hover:bg-black/5 dark:hover:bg-white/5 transition-colors text-sm font-medium text-black dark:text-white"><FcGoogle size={20}/> Google</button>
+          <button onClick={() => signIn("github")} className="flex-1 flex items-center justify-center gap-2 py-2 border border-black/10 dark:border-white/10 rounded-md hover:bg-black/5 dark:hover:bg-white/5 transition-colors text-sm font-medium text-black dark:text-white"><AiFillGithub size={20}/> GitHub</button>
+        </div>
+      </div>
       <p className="text-center text-sm text-neutral-500 mt-6">
         Chưa có tài khoản? <span className="text-blue-500 font-semibold cursor-pointer hover:underline" onClick={() => setRoute("Sign-Up")}>Đăng ký ngay</span>
       </p>
