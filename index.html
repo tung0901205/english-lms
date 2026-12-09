@@ -192,7 +192,8 @@ table.g tr:hover td:not(.grp) { background: var(--surface-2); }
 label.check { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: var(--ink-2); cursor: pointer; }
 
 /* board */
-.board { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; align-items: start; }
+.board { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; align-items: start; }
+@media (max-width: 1200px) { .board { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 900px) { .board { grid-template-columns: minmax(0, 1fr); } }
 .col { background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--r); padding: 10px; min-height: 200px; display: grid; gap: 10px; align-content: start; transition: outline-color .15s; outline: 2px dashed transparent; }
 .col.over { outline-color: var(--accent); }
@@ -286,6 +287,17 @@ label.check { display: inline-flex; align-items: center; gap: 6px; font-size: 13
 .log-ft { font-family: var(--mono); font-size: 12px; color: var(--ink-2); white-space: nowrap; }
 .login-err { color: var(--late); font-size: 13px; font-weight: 600; min-height: 1em; margin: 0; }
 .setup-box ol { margin: 8px 0 0; padding-left: 20px; display: grid; gap: 6px; text-align: left; }
+/* Duyệt task */
+.ev-list { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.ev-list li { display: flex; gap: 8px; align-items: baseline; font-size: 13px; padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface-2, transparent); overflow-wrap: anywhere; }
+.ev-list .k { font-family: var(--mono); font-size: 11px; font-weight: 700; color: var(--accent); white-space: nowrap; }
+.ev-row { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) auto; gap: 8px; align-items: end; margin-bottom: 8px; }
+.ev-row.link { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) auto; }
+.ev-row input { width: 100%; }
+.rv-meta { font-size: 12px; color: var(--ink-2); margin-top: 3px; }
+.rv-back { font-size: 12px; color: var(--late); font-weight: 600; margin-top: 3px; }
+.tab .cnt { display: inline-block; min-width: 18px; padding: 0 5px; margin-left: 6px; border-radius: 99px; background: var(--accent); color: #fff; font-size: 11px; line-height: 18px; text-align: center; }
+.rule { font-size: 13px; padding: 10px 12px; border-radius: 8px; background: var(--accent-soft); color: var(--ink); margin: 0 0 12px; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
 
@@ -312,6 +324,7 @@ label.check { display: inline-flex; align-items: center; gap: 6px; font-size: 13
       <button class="tab" role="tab" data-tab="tasks">Tất cả công việc <span class="count" id="cTasks">0</span></button>
       <button class="tab" role="tab" data-tab="issues">Rủi ro &amp; lỗi <span class="count" id="cIssues">0</span></button>
       <button class="tab" role="tab" data-tab="ai">Trợ lý AI<span class="ai-badge">MỚI</span></button>
+      <button class="tab" role="tab" data-tab="review">Duyệt task<span class="cnt" id="rvCnt" hidden></span></button>
       <button class="tab" role="tab" data-tab="log">Nhật ký</button>
       <button class="tab" role="tab" data-tab="guide">Hướng dẫn</button>
     </nav>
@@ -326,6 +339,7 @@ label.check { display: inline-flex; align-items: center; gap: 6px; font-size: 13
   <section class="panel" id="p-tasks" hidden></section>
   <section class="panel" id="p-issues" hidden></section>
   <section class="panel" id="p-ai" hidden></section>
+  <section class="panel" id="p-review" hidden></section>
   <section class="panel" id="p-log" hidden></section>
   <section class="panel" id="p-guide" hidden></section>
 </main>
@@ -356,7 +370,7 @@ let RISKS = [
   ['R-05','Mất dữ liệu tiến độ học','Lỗi CSDL có thể làm mất tiến độ và điểm','Thấp','Cao','Sao lưu định kỳ, thử khôi phục (US-30)','Nguyễn Đức Hiệp','Mở'],
   ['R-06','Thành viên chưa quen công nghệ mới','Next.js 14, Redux Toolkit, TypeScript còn mới','Cao','Trung bình','Đào tạo nội bộ, viết tài liệu kỹ thuật','Nguyễn Xuân An','Đang xử lý'],
 ];
-const ST = { todo: 'Chưa làm', doing: 'Đang làm', done: 'Hoàn thành' };
+const ST = { todo: 'Chưa làm', doing: 'Đang làm', review: 'Chờ duyệt', done: 'Hoàn thành' };
 const TYPES = ['Phân tích', 'Thiết kế', 'Lập trình', 'Kiểm thử'];
 
 /* ---------- state ---------- */
@@ -403,6 +417,17 @@ function isLate(t) {
   return t.status !== 'done' && t.sprint <= S.settings.activeSprint && TODAY > sprintEnd(t.sprint);
 }
 function stateOf(t) { return isLate(t) ? 'late' : t.status; }
+function statusOptions(t) {
+  const opts = [['todo', ST.todo], ['doing', ST.doing], ['review', t.status === 'review' ? ST.review : 'Gửi duyệt…']];
+  if (t.status === 'done') opts.push(['done', ST.done]);
+  return opts.map(([k, l]) => `<option value="${k}" ${t.status === k ? 'selected' : ''}>${l}</option>`).join('');
+}
+function reviewLine(t) {
+  if (t.status === 'done' && t.reviewer) return `<div class="rv-meta">Duyệt: ${esc(t.reviewer)}</div>`;
+  if (t.status === 'review') return `<div class="rv-meta">Chờ người khác duyệt</div>`;
+  if (t.reviewNote && /^Trả lại/.test(t.reviewNote)) return `<div class="rv-back" title="${esc(t.reviewNote)}">${esc(t.reviewer)} trả lại</div>`;
+  return '';
+}
 function stChip(t) {
   const s = stateOf(t);
   return `<span class="chip st-${s}">${s === 'late' ? 'Quá hạn' : ST[s]}</span>`;
@@ -488,7 +513,7 @@ function applyData(d) {
   const me = MEMBERS.find(m => m.name === S.me);
   S.leader = !!(me && me.role === 'Trưởng nhóm');
   S.ready = true; S.offline = false; S.lastSync = new Date();
-  syncNote(); updateLoginBtn();
+  syncNote(); updateLoginBtn(); updateReviewCount();
   schedule();
 }
 async function load(silent) {
@@ -515,17 +540,25 @@ function isLastOpen(us, exceptId) { return taskList().filter(t => t.us === us &&
 async function setTaskStatus(id, status, accepted) {
   const t = S.tasks.get(id); if (!t || t.status === status) return;
   if (!S.me) { render(S.tab); openLogin(() => setTaskStatus(id, status, accepted)); return; }
-  if (!canEdit(t)) { lockedMsg(t); render(S.tab); return; }
-  if (status === 'done' && !accepted && isLastOpen(t.us, id) && !acState(t.us).ok) {
-    openAcceptance(t.us, { taskId: id, onOk: () => setTaskStatus(id, status, true) });
+  if (status === 'done') {
+    render(S.tab);
+    if (t.status === 'review' && t.assignee !== S.me) openReview(t);
+    else if (t.assignee === S.me) toast('Không tự chuyển sang Hoàn thành được. Hãy Gửi duyệt kèm minh chứng, một thành viên khác sẽ duyệt.', true);
+    else toast(`${t.id} cần được ${t.assignee} gửi duyệt trước.`, true);
     return;
+  }
+  if (!canEdit(t)) { lockedMsg(t); render(S.tab); return; }
+  if (status === 'review') {
+    render(S.tab);
+    if (t.assignee !== S.me) { toast(`Chỉ ${t.assignee} (người làm ${t.id}) mới gửi duyệt được.`, true); return; }
+    openSubmit(t); return;
   }
   const r = await act('setStatus', { id, status }, { onNeedAcceptance: () => openAcceptance(t.us, { taskId: id, onOk: () => setTaskStatus(id, status, true) }) });
   if (!r) render(S.tab);
 }
 
 /* ---------- tabs ---------- */
-const TABS = ['overview', 'backlog', 'board', 'tasks', 'issues', 'ai', 'log', 'guide'];
+const TABS = ['overview', 'backlog', 'board', 'tasks', 'issues', 'ai', 'review', 'log', 'guide'];
 function openTab(tab, push = true) {
   if (!TABS.includes(tab)) tab = 'overview';
   S.tab = tab;
@@ -801,28 +834,28 @@ function renderBoard() {
   const n = S.boardSprint || S.settings.activeSprint;
   let ts = sprintTasks(n);
   if (S.f.mine && S.me) ts = ts.filter(t => t.assignee === S.me);
-  const cols = [['todo', 'Chưa làm', 'var(--todo)'], ['doing', 'Đang làm', 'var(--doing)'], ['done', 'Hoàn thành', 'var(--done)']];
+  const cols = [['todo', 'Chưa làm', 'var(--todo)'], ['doing', 'Đang làm', 'var(--doing)'], ['review', 'Chờ duyệt', 'var(--accent)'], ['done', 'Hoàn thành', 'var(--done)']];
   el.innerHTML = `<div class="card"><div class="card-h"><div><h2>Sprint Board · Sprint ${n}</h2><span class="sub">${esc(GOALS[n - 1])}</span></div>
     <div class="toolbar"><div class="seg" id="bSeg">${[1,2,3,4,5].map(k => `<button type="button" data-n="${k}" aria-pressed="${k === n}">Sprint ${k}</button>`).join('')}</div>
     <label class="check"><input type="checkbox" id="bMine" ${S.f.mine ? 'checked' : ''} ${S.me ? '' : 'disabled'}> Chỉ việc của tôi</label>
     <button class="btn sm primary" type="button" id="bAdd">+ Thêm task</button></div></div>
-    <p class="sub" style="margin:0 0 12px">Kéo thẻ sang cột khác để đổi trạng thái, hoặc bấm vào thẻ để sửa. Chỉ người được giao hoặc nhóm trưởng kéo được thẻ (thẻ mờ là việc của người khác). Task cùng User Story được gom chung một khối. Viền đỏ là quá hạn, viền xanh là việc của bạn.</p>
+    <p class="sub" style="margin:0 0 12px">Kéo thẻ sang cột khác để đổi trạng thái, hoặc bấm vào thẻ để sửa. Làm xong thì kéo sang <b>Chờ duyệt</b> và nộp minh chứng trên GitHub; một thành viên <b>khác</b> duyệt mới thành Hoàn thành. Thẻ mờ là việc của người khác. Task cùng User Story được gom chung một khối. Viền đỏ là quá hạn, viền xanh là việc của bạn.</p>
     <div class="board">${cols.map(([k, label, c]) => {
       const ct = ts.filter(t => t.status === k);
       const groups = [];
       ct.forEach(t => { const g = groups[groups.length - 1]; if (g && g.us === t.us) g.items.push(t); else groups.push({ us: t.us, items: [t] }); });
       return `<div class="col" data-col="${k}"><div class="col-h"><h3 style="color:${c}">${label}</h3><span class="mono">${ct.length} task · ${fmtH(sum(ct, remain))}h còn</span></div>
         ${groups.map(g => `<div class="usgrp"><div class="usgrp-h"><span class="id">${g.us}</span><span class="tt">${esc((STORY[g.us] || {}).title || '')}</span><span class="sub mono">${g.items.length}</span></div>
-          ${g.items.map(t => `<button type="button" class="tcard ${isLate(t) ? 'late' : t.assignee === S.me ? 'mine' : ''} ${canEdit(t) ? '' : 'locked'}" draggable="${canEdit(t)}" data-id="${t.id}" ${canEdit(t) ? '' : 'title="Chỉ người được giao hoặc nhóm trưởng kéo được thẻ này"'}>
+          ${g.items.map(t => `<button type="button" class="tcard ${isLate(t) ? 'late' : t.assignee === S.me ? 'mine' : ''} ${canEdit(t) ? '' : 'locked'}" draggable="${canEdit(t) || (t.status === 'review' && S.me && t.assignee !== S.me)}" data-id="${t.id}" ${canEdit(t) ? '' : t.status === 'review' ? 'title="Bấm để duyệt"' : 'title="Chỉ người được giao hoặc nhóm trưởng kéo được thẻ này"'}>
             <span class="nm">${esc(t.name)}</span>${avatar(t.assignee)}
-            <span class="meta"><span class="mono">${t.id}</span><span>${esc(t.type)}</span><span class="mono">${fmtH(doneH(t))}/${fmtH(t.est)}h</span>${isLate(t) ? '<span class="chip st-late">Quá hạn</span>' : ''}</span></button>`).join('')}</div>`).join('') || `<div class="col-empty">Kéo thẻ vào đây</div>`}
+            <span class="meta"><span class="mono">${t.id}</span><span>${esc(t.type)}</span><span class="mono">${fmtH(doneH(t))}/${fmtH(t.est)}h</span>${isLate(t) ? '<span class="chip st-late">Quá hạn</span>' : ''}${t.status === 'done' && t.reviewer ? `<span title="Người duyệt">✓ ${esc(t.reviewer.split(' ').pop())}</span>` : ''}</span></button>`).join('')}</div>`).join('') || `<div class="col-empty">Kéo thẻ vào đây</div>`}
       </div>`;
     }).join('')}</div></div>`;
   el.querySelectorAll('#bSeg button').forEach(b => b.addEventListener('click', () => { S.boardSprint = +b.dataset.n; renderBoard(); }));
   $('#bMine').addEventListener('change', e => { S.f.mine = e.target.checked; renderBoard(); });
   $('#bAdd').addEventListener('click', () => openTask(null, { sprint: n }));
   el.querySelectorAll('.tcard').forEach(c => {
-    c.addEventListener('click', () => openTask(c.dataset.id));
+    c.addEventListener('click', () => { const t = S.tasks.get(c.dataset.id); if (t && (t.status === 'review' || (t.status === 'done' && t.reviewer))) openReview(t); else openTask(c.dataset.id); });
     c.addEventListener('dragstart', e => { e.dataTransfer.setData('text/plain', c.dataset.id); e.dataTransfer.effectAllowed = 'move'; c.classList.add('dragging'); });
     c.addEventListener('dragend', () => c.classList.remove('dragging'));
   });
@@ -873,7 +906,7 @@ function renderTasks() {
       <td style="white-space:nowrap"><span style="display:inline-flex;gap:8px;align-items:center">${avatar(t.assignee)}${esc(t.assignee)}</span></td>
       <td><div class="hrs-cell"><span class="mono"><input type="number" min="0" step="0.5" value="${done}" data-hours="${t.id}" aria-label="Giờ đã làm ${t.id}" ${canEdit(t) ? '' : 'disabled title="Chỉ người được giao hoặc nhóm trưởng"'}> / ${fmtH(est)}h</span>
         <div class="bar ${t.status === 'done' ? 'done' : ''}"><i style="width:${est ? Math.min(done / est, 1) * 100 : 0}%"></i></div></div></td>
-      <td><select class="stsel st-${s}" data-status="${t.id}" aria-label="Trạng thái ${t.id}" ${canEdit(t) ? '' : 'disabled title="Chỉ người được giao hoặc nhóm trưởng"'}>${Object.entries(ST).map(([k, l]) => `<option value="${k}" ${t.status === k ? 'selected' : ''}>${l}</option>`).join('')}</select>${s === 'late' ? '<div class="sub" style="color:var(--late)">Quá hạn</div>' : ''}</td>
+      <td><select class="stsel st-${s}" data-status="${t.id}" aria-label="Trạng thái ${t.id}" ${canEdit(t) ? '' : 'disabled title="Chỉ người được giao hoặc nhóm trưởng"'}>${statusOptions(t)}</select>${s === 'late' ? '<div class="sub" style="color:var(--late)">Quá hạn</div>' : ''}${reviewLine(t)}</td>
       <td><button class="btn sm" type="button" data-edit="${t.id}">${canEdit(t) ? 'Sửa' : 'Xem'}</button></td></tr>`;
   });
   html += `</tbody></table></div></div>`;
@@ -892,7 +925,7 @@ function renderTasks() {
     const t = S.tasks.get(inp.dataset.hours); const v = Math.max(0, +inp.value || 0);
     if (!t || v === +t.done) return;
     if (S.me && !canEdit(t)) { lockedMsg(t); inp.value = t.done; return; }
-    if (t.status !== 'done' && v >= (+t.est || 0) && v > 0) toast(`${t.id} đã đủ giờ ước tính. Nếu xong, hãy chuyển sang Hoàn thành.`);
+    if (t.status !== 'done' && v >= (+t.est || 0) && v > 0) toast(`${t.id} đã đủ giờ ước tính. Nếu xong, hãy Gửi duyệt kèm minh chứng trên GitHub.`);
     if (!(await act('setHours', { id: t.id, done: v }))) inp.value = t.done;
   }));
 }
@@ -911,7 +944,7 @@ function openTask(id, preset = {}) {
       <div class="field"><label for="eWho">Người phụ trách</label><select id="eWho">${MEMBERS.map(m => `<option ${v.assignee === m.name ? 'selected' : ''}>${esc(m.name)}</option>`).join('')}</select></div>
       <div class="field"><label for="eEst">Giờ ước tính</label><input id="eEst" type="number" min="0" step="0.5" value="${v.est}"></div>
       <div class="field"><label for="eDone">Giờ đã làm</label><input id="eDone" type="number" min="0" step="0.5" value="${v.done || 0}"></div>
-      <div class="field"><label for="eSt">Trạng thái</label><select id="eSt">${Object.entries(ST).map(([k, l]) => `<option value="${k}" ${v.status === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
+      <div class="field"><label for="eSt">Trạng thái</label><select id="eSt" ${v.status === 'review' || v.status === 'done' ? 'disabled' : ''}>${[['todo', ST.todo], ['doing', ST.doing]].concat(v.status === 'review' || v.status === 'done' ? [[v.status, ST[v.status]]] : []).map(([k, l]) => `<option value="${k}" ${v.status === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
       <div class="field full"><label for="eNote">Ghi chú</label><textarea id="eNote" placeholder="Vướng mắc, link PR, lỗi liên quan…">${esc(v.note || '')}</textarea></div>
     </div>`,
     `${t && S.leader ? `<span class="left"><button class="btn danger" type="button" id="eDel">Xóa task</button></span>` : t && S.me && !canEdit(t) ? `<span class="left sub">Chỉ ${esc(t.assignee)} hoặc nhóm trưởng sửa được task này.</span>` : ''}<button class="btn" type="button" data-close>Hủy</button><button class="btn primary" type="button" id="eSave">${t ? 'Lưu thay đổi' : 'Thêm task'}</button>`);
@@ -991,6 +1024,7 @@ function renderGuide() {
     ['Trợ lý AI', 'Tóm tắt Daily Scrum, gợi ý chia task cho một User Story và hỏi đáp về dự án. AI (Gemini) chạy qua Apps Script, đọc dữ liệu thật trên Google Sheets.'],
     ['Nhật ký', 'Mọi thao tác (đổi trạng thái, giờ, thêm/xóa task, nghiệm thu, lỗi, lịch) đều được ghi tên người làm và thời gian vào sheet Log.'],
     ['Đăng nhập', 'Chọn tên và nhập PIN riêng. Chỉ người được giao task hoặc nhóm trưởng mới đổi được trạng thái, giờ làm của task đó. Chưa đăng nhập thì chỉ xem.'],
+    ['Duyệt task', 'Không ai tự bấm Hoàn thành. Người làm Gửi duyệt kèm file và class/hàm trên GitHub (hệ thống tự kiểm tra có thật), một thành viên khác xem code rồi Duyệt hoặc Trả lại. Task cuối của User Story: người duyệt tích tiêu chí chấp nhận và DoD.'],
   ];
   const T = [
     ['Sprint', 'Một vòng làm việc 2 tuần. Cuối mỗi Sprint có phần mềm chạy được để demo.'],
@@ -1278,6 +1312,100 @@ async function addSuggested() {
   if (S.tab === 'ai') renderAI();
 }
 
+/* ---------- Gửi duyệt / Duyệt task ---------- */
+const repoUrl = () => 'https://github.com/' + (S.settings.githubRepo || 'tung0901205/english-lms');
+const blobUrl = p => repoUrl() + '/blob/' + encodeURIComponent(S.settings.githubBranch || 'main') + '/' + String(p).split('/').map(encodeURIComponent).join('/');
+function evidenceHTML(list) {
+  if (!list || !list.length) return '<p class="sub" style="margin:0">Chưa có minh chứng.</p>';
+  return `<ul class="ev-list">${list.map(e => e.path
+    ? `<li><span class="k">CODE</span><span><a href="${blobUrl(e.path)}" target="_blank" rel="noopener">${esc(e.path)}</a>${e.symbol ? ` › <b class="mono">${esc(e.symbol)}</b>` : ''}</span></li>`
+    : `<li><span class="k">LINK</span><span><a href="${esc(e.link)}" target="_blank" rel="noopener">${esc(e.desc || e.link)}</a></span></li>`).join('')}</ul>`;
+}
+function openSubmit(t) {
+  const code = t.type === 'Lập trình';
+  const rows = (t.evidence || []).length ? t.evidence.map(e => Object.assign({}, e)) : [code ? { path: '', symbol: '' } : { link: '', desc: '' }];
+  modal(`Gửi duyệt ${t.id}`, `
+    <p class="rule">Bạn <b>không tự hoàn thành</b> task được. Nộp minh chứng trên GitHub, hệ thống kiểm tra file và class/hàm có thật trong
+      <a href="${repoUrl()}" target="_blank" rel="noopener">${esc(S.settings.githubRepo || 'tung0901205/english-lms')}</a> (nhánh ${esc(S.settings.githubBranch || 'main')}).
+      Sau đó một thành viên <b>khác</b> xem code và duyệt.</p>
+    <p class="sub" style="margin:0 0 6px"><b>${esc(t.name)}</b> · ${esc(t.type)} · ${esc(t.us)}</p>
+    <p class="sub" style="margin:0 0 10px">${code ? 'Task Lập trình: cần ít nhất 1 file code kèm tên class / hàm / component có trong file. Đường dẫn tính từ gốc repo, ví dụ <span class="mono">client/app/components/Auth/Login.tsx</span> › <span class="mono">Login</span>.' : 'Task ' + esc(t.type) + ': nộp file trong repo (tài liệu, file test…) hoặc link tài liệu / biên bản.'}</p>
+    <div id="evBox"></div>
+    <div class="toolbar" style="margin:2px 0 10px"><button class="btn sm" type="button" id="evAddCode">+ File code</button><button class="btn sm" type="button" id="evAddLink">+ Link tài liệu</button></div>
+    <div class="field full"><label for="evNote">Ghi chú cho người duyệt (không bắt buộc)</label><textarea id="evNote" placeholder="Đã làm gì, cần xem chỗ nào…"></textarea></div>`,
+    `<button class="btn" type="button" data-close>Hủy</button><button class="btn primary" type="button" id="evSend">Kiểm tra GitHub và gửi duyệt</button>`);
+  const box = $('#evBox');
+  const draw = () => {
+    box.innerHTML = rows.map((e, i) => 'link' in e
+      ? `<div class="ev-row link"><div class="field"><label>Link</label><input data-ev="${i}:link" value="${esc(e.link || '')}" placeholder="https://…"></div><div class="field"><label>Mô tả</label><input data-ev="${i}:desc" value="${esc(e.desc || '')}" placeholder="Biên bản test, tài liệu…"></div><button class="btn sm" type="button" data-evdel="${i}" aria-label="Xóa">✕</button></div>`
+      : `<div class="ev-row"><div class="field"><label>File trong repo</label><input data-ev="${i}:path" value="${esc(e.path || '')}" placeholder="server/controllers/course.controller.ts"></div><div class="field"><label>Class / hàm / component</label><input data-ev="${i}:symbol" value="${esc(e.symbol || '')}" placeholder="createCourse"></div><button class="btn sm" type="button" data-evdel="${i}" aria-label="Xóa">✕</button></div>`).join('');
+    box.querySelectorAll('[data-ev]').forEach(inp => inp.addEventListener('input', () => { const [i, k] = inp.dataset.ev.split(':'); rows[+i][k] = inp.value; }));
+    box.querySelectorAll('[data-evdel]').forEach(b => b.addEventListener('click', () => { rows.splice(+b.dataset.evdel, 1); draw(); }));
+  };
+  draw();
+  $('#evAddCode').addEventListener('click', () => { rows.push({ path: '', symbol: '' }); draw(); });
+  $('#evAddLink').addEventListener('click', () => { rows.push({ link: '', desc: '' }); draw(); });
+  $('#evSend').addEventListener('click', async () => {
+    const ev = rows.map(e => 'link' in e ? { link: (e.link || '').trim(), desc: (e.desc || '').trim() } : { path: (e.path || '').trim(), symbol: (e.symbol || '').trim() })
+      .filter(e => e.link || e.path);
+    if (!ev.length) { toast('Thêm ít nhất một minh chứng.', true); return; }
+    if (code && !ev.some(e => e.path && e.symbol)) { toast('Task Lập trình cần file code kèm tên class/hàm.', true); return; }
+    const b = $('#evSend'); b.disabled = true; b.textContent = 'Đang kiểm tra trên GitHub…';
+    const r = await act('submitReview', { id: t.id, evidence: ev, note: $('#evNote').value.trim() });
+    if (r) closeModal(); else if ($('#evSend')) { b.disabled = false; b.textContent = 'Kiểm tra GitHub và gửi duyệt'; }
+  });
+}
+function openReview(t) {
+  const mine = t.assignee === S.me;
+  const can = t.status === 'review' && S.me && !mine;
+  modal(`${t.status === 'review' ? 'Duyệt' : 'Minh chứng'} ${t.id}`, `
+    <p class="sub" style="margin:0 0 6px"><b>${esc(t.name)}</b> · ${esc(t.type)} · ${esc(t.us)} · ${esc((STORY[t.us] || {}).title || '')}</p>
+    <p class="sub" style="margin:0 0 10px">Người làm: <b>${esc(t.assignee)}</b>${t.updatedAt ? ' · gửi lúc ' + esc(t.updatedAt) : ''}${t.status === 'done' && t.reviewer ? ` · Người duyệt: <b>${esc(t.reviewer)}</b>${t.reviewedAt ? ' lúc ' + esc(t.reviewedAt) : ''}` : ''}</p>
+    ${evidenceHTML(t.evidence)}
+    ${t.status === 'review' ? `<p class="rule" style="margin-top:12px">${mine ? 'Đây là task của bạn, cần một thành viên khác duyệt.' : !S.me ? 'Đăng nhập để duyệt.' : 'Mở từng file trên GitHub để xem code. Khi bấm Duyệt, hệ thống kiểm tra lại file và class/hàm trên GitHub. Nếu đây là task cuối của User Story, bạn sẽ tích tiêu chí chấp nhận và DoD.'}</p>` : ''}
+    ${can ? `<div class="field full"><label for="rvCmt">Nhận xét (bắt buộc khi trả lại)</label><textarea id="rvCmt" placeholder="Ví dụ: thiếu xử lý lỗi khi email trùng"></textarea></div>` : ''}
+    ${t.reviewNote ? `<p class="sub" style="margin:8px 0 0">Phản hồi trước: ${esc(t.reviewNote)}</p>` : ''}`,
+    can ? `<button class="btn" type="button" data-close>Đóng</button><button class="btn danger" type="button" id="rvBack">Trả lại</button><button class="btn primary" type="button" id="rvOk">Duyệt – Hoàn thành</button>`
+      : `${!S.me && t.status === 'review' ? '<button class="btn primary" type="button" id="rvLogin">Đăng nhập</button>' : ''}<button class="btn" type="button" data-close>Đóng</button>`);
+  if ($('#rvLogin')) $('#rvLogin').addEventListener('click', () => { closeModal(); openLogin(() => openReview(S.tasks.get(t.id) || t)); });
+  if (!can) return;
+  const approve = async () => {
+    const r = await act('reviewTask', { id: t.id, decision: 'approve', comment: ($('#rvCmt') ? $('#rvCmt').value : '').trim() },
+      { onNeedAcceptance: () => { closeModal(); openAcceptance(t.us, { taskId: t.id, onOk: approve }); } });
+    if (r) closeModal();
+  };
+  $('#rvOk').addEventListener('click', approve);
+  $('#rvBack').addEventListener('click', async () => {
+    const c = $('#rvCmt').value.trim();
+    if (!c) { toast('Ghi lý do trả lại để người làm biết cần sửa gì.', true); $('#rvCmt').focus(); return; }
+    if (await act('reviewTask', { id: t.id, decision: 'reject', comment: c })) closeModal();
+  });
+}
+function renderReview() {
+  const el = $('#p-review');
+  if (!S.ready) { el.innerHTML = emptyState(); return; }
+  const waiting = taskList().filter(t => t.status === 'review');
+  const done = taskList().filter(t => t.status === 'done' && t.reviewer).sort((a, b) => String(b.reviewedAt).localeCompare(String(a.reviewedAt))).slice(0, 30);
+  const row = t => `<tr><td class="mono">${t.id}</td><td><span class="cell-name">${esc(t.name)}</span><span class="cell-note">${esc(t.us)} · ${esc(t.type)}</span></td>
+    <td><span style="display:inline-flex;gap:8px;align-items:center;white-space:nowrap">${avatar(t.assignee)}${esc(t.assignee)}</span></td>
+    <td>${(t.evidence || []).map(e => e.path ? `<div class="mono" style="font-size:12px"><a href="${blobUrl(e.path)}" target="_blank" rel="noopener">${esc(e.path.split('/').pop())}</a>${e.symbol ? ' › ' + esc(e.symbol) : ''}</div>` : `<div style="font-size:12px"><a href="${esc(e.link)}" target="_blank" rel="noopener">${esc(e.desc || 'Link')}</a></div>`).join('') || '<span class="sub">—</span>'}</td>
+    <td>${t.status === 'review' ? `<button class="btn sm ${S.me && t.assignee !== S.me ? 'primary' : ''}" type="button" data-rv="${t.id}">${S.me && t.assignee !== S.me ? 'Duyệt' : 'Xem'}</button>` : `<span class="sub">${esc(t.reviewer)}</span><div class="cell-note mono">${esc(t.reviewedAt || '')}</div>`}</td></tr>`;
+  el.innerHTML = `<div class="card"><div class="card-h"><div><h2>Duyệt task</h2><span class="sub">Người làm gửi duyệt kèm minh chứng trên GitHub → thành viên khác kiểm tra code và duyệt. Không ai tự duyệt việc của mình, kể cả nhóm trưởng.</span></div></div>
+    <p class="rule">Quy trình: <b>Đang làm</b> → người làm bấm <b>Gửi duyệt</b>, nhập file + class/hàm (hệ thống kiểm tra có thật trên GitHub) → <b>Chờ duyệt</b> → người khác bấm <b>Duyệt</b> (kiểm tra GitHub lần nữa; task cuối của story phải tích đủ tiêu chí) → <b>Hoàn thành</b>, hoặc <b>Trả lại</b> kèm lý do. Mọi bước ghi vào Nhật ký.</p>
+    <h3 style="margin:14px 0 8px">Đang chờ duyệt (${waiting.length})</h3>
+    <div class="tbl-wrap"><table class="g" style="min-width:720px"><thead><tr><th>Mã</th><th>Công việc</th><th>Người làm</th><th>Minh chứng</th><th></th></tr></thead><tbody>
+    ${waiting.map(row).join('') || '<tr><td colspan="5"><div class="empty">Không có task nào đang chờ duyệt.</div></td></tr>'}</tbody></table></div>
+    <h3 style="margin:18px 0 8px">Đã duyệt gần đây</h3>
+    <div class="tbl-wrap"><table class="g" style="min-width:720px"><thead><tr><th>Mã</th><th>Công việc</th><th>Người làm</th><th>Minh chứng</th><th>Người duyệt</th></tr></thead><tbody>
+    ${done.map(row).join('') || '<tr><td colspan="5"><div class="empty">Chưa có task nào được duyệt.</div></td></tr>'}</tbody></table></div></div>`;
+  el.querySelectorAll('[data-rv]').forEach(b => b.addEventListener('click', () => openReview(S.tasks.get(b.dataset.rv))));
+}
+function updateReviewCount() {
+  const c = $('#rvCnt'); if (!c) return;
+  const n = taskList().filter(t => t.status === 'review' && (!S.me || t.assignee !== S.me)).length;
+  c.hidden = !n; c.textContent = n;
+}
+
 /* ---------- nhật ký (sheet Log) ---------- */
 function renderLog() {
   const el = $('#p-log');
@@ -1303,7 +1431,7 @@ function emptyState() {
   return `<div class="card empty"><h3>Đang tải dữ liệu từ Google Sheets…</h3>Công việc, lỗi và số liệu Burndown sẽ hiện ở đây sau vài giây.</div>`;
 }
 function render(tab) {
-  ({ overview: renderOverview, backlog: renderBacklog, board: renderBoard, tasks: renderTasks, issues: renderIssues, ai: renderAI, log: renderLog, guide: renderGuide })[tab]();
+  ({ overview: renderOverview, backlog: renderBacklog, board: renderBoard, tasks: renderTasks, issues: renderIssues, ai: renderAI, review: renderReview, log: renderLog, guide: renderGuide })[tab]();
 }
 function renderAll() {
   $('#cTasks').textContent = S.tasks.size;

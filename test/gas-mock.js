@@ -30,6 +30,7 @@ function makeEnv(opts = {}) {
         });
       },
       getLastRow: () => sh.data.length,
+      getLastColumn: () => sh.data.reduce((a, r) => Math.max(a, r.length), 0),
       getMaxRows: () => 1000,
       getMaxColumns: () => 26,
       setFrozenRows: n => { sh.frozen = n; },
@@ -103,6 +104,12 @@ function makeEnv(opts = {}) {
       .formatToParts(d).map(x => [x.type, x.value]));
     return f.replace('yyyy', p.year).replace('MM', p.month).replace('dd', p.day).replace('HH', p.hour === '24' ? '00' : p.hour).replace('mm', p.minute).replace('ss', p.second);
   };
+  const fetched = [];
+  const repo = Object.assign({
+    'main:server/controllers/category.controller.ts': "import { Request, Response } from 'express';\nexport const createCategory = CatchAsyncError(async (req: Request, res: Response) => {\n  res.json({ ok: true });\n});\nexport class CategoryService {\n  list() { return []; }\n}\n",
+    'main:client/app/components/Course/CourseCard.tsx': "import React, { FC } from 'react';\ntype Props = { item: any };\nconst CourseCard: FC<Props> = ({ item }) => {\n  return <div>{item.name}</div>;\n};\nexport default CourseCard;\n",
+    'main:server/tests/category.test.ts': "describe('category', () => { it('creates', () => {}); });\n",
+  }, opts.repo || {});
   const ctx = {
     console: { log: (...a) => logs.push(a.join(' ')) },
     JSON, Math, Date, String, Number, Object, Array, Error, RegExp, encodeURIComponent, parseInt, isNaN,
@@ -113,7 +120,17 @@ function makeEnv(opts = {}) {
     ContentService: { MimeType: { JSON: 'json' }, createTextOutput: s => ({ content: s, setMimeType() { return this; } }) },
     Session: { getActiveUser: () => ({ getEmail: () => 'owner@test' }) },
     ScriptApp: { getProjectTriggers: () => [], newTrigger: () => ({ timeBased: () => ({ atHour: () => ({ everyDays: () => ({ inTimezone: () => ({ create: () => {} }) }) }) }) }) },
-    UrlFetchApp: { fetch: opts.fetch || (() => ({ getResponseCode: () => 200, getContentText: () => JSON.stringify({ candidates: [{ content: { parts: [{ text: 'OK từ Gemini' }] } }] }) })) },
+    UrlFetchApp: { fetch: opts.fetch || ((url) => {
+      // Giả lập GitHub raw: https://raw.githubusercontent.com/<owner>/<repo>/<branch>/<path>
+      const m = String(url).match(/^https:\/\/raw\.githubusercontent\.com\/([^/]+\/[^/]+)\/([^/]+)\/(.+)$/);
+      if (m) {
+        fetched.push(url);
+        const key = decodeURIComponent(m[2]) + ':' + m[3].split('/').map(decodeURIComponent).join('/');
+        const body = m[1] === 'tung0901205/english-lms' ? repo[key] : undefined;
+        return { getResponseCode: () => body === undefined ? 404 : 200, getContentText: () => body === undefined ? '404: Not Found' : body };
+      }
+      return { getResponseCode: () => 200, getContentText: () => JSON.stringify({ candidates: [{ content: { parts: [{ text: 'OK từ Gemini' }] } }] }) };
+    }) },
     Utilities: {
       DigestAlgorithm: { SHA_256: 'sha256' }, Charset: { UTF_8: 'utf8' },
       computeDigest: (alg, s) => Array.from(crypto.createHash('sha256').update(s, 'utf8').digest()).map(b => (b > 127 ? b - 256 : b)),
@@ -124,10 +141,10 @@ function makeEnv(opts = {}) {
   };
   vm.createContext(ctx);
   vm.runInContext(fs.readFileSync(__dirname + '/../apps-script/Seed.gs', 'utf8') + '\n' + fs.readFileSync(__dirname + '/../apps-script/Code.gs', 'utf8') +
-    '\n;this.__api={setup,doGet,doPost,ghiBurndownHangNgay,dongBoBaoCao,hash_,key_};', ctx);
+    '\n;this.__api={setup,doGet,doPost,ghiBurndownHangNgay,dongBoBaoCao,nhapBuTienDo,hash_,key_};', ctx);
   const api = ctx.__api;
   const post = body => JSON.parse(api.doPost({ postData: { contents: JSON.stringify(body) } }).content);
   const get = () => JSON.parse(api.doGet({}).content);
-  return { api, post, get, logs, props, cache, sheets, ss };
+  return { api, post, get, logs, props, cache, sheets, ss, repo, fetched };
 }
 module.exports = { makeEnv };

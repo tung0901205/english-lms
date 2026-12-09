@@ -30,7 +30,7 @@ t('doGet trả đủ dữ liệu', () => {
   assert.strictEqual(d0.issues.length, 2);
   assert.strictEqual(d0.risks.length, 6);
   assert.strictEqual(d0.members.length, 4);
-  assert.deepStrictEqual(d0.settings, { activeSprint: 1, projectStart: '2026-09-28' });
+  assert.deepStrictEqual(d0.settings, { activeSprint: 1, projectStart: '2026-09-28', githubRepo: 'tung0901205/english-lms', githubBranch: 'main' });
   assert.strictEqual(d0.burndown[1][10], 59);
   assert.strictEqual(d0.tasks.find(x => x.id === 'T001').due, '2026-10-11');
   assert.strictEqual(d0.tasks.find(x => x.id === 'T020').status, 'doing');
@@ -46,43 +46,75 @@ t('PIN sai bị từ chối, 5 lần thì khóa', () => {
   assert(r.ok && r.me.name === HIEP && !r.me.leader);
   assert(as(TUNG, { action: 'login' }).me.leader);
 });
-t('người không được giao không đổi được trạng thái', () => {
-  const r = as(AN, { action: 'setStatus', id: 'T020', status: 'done' });
-  assert.strictEqual(r.code, 'forbidden', JSON.stringify(r));
+const EV_CODE = [{ path: 'server/controllers/category.controller.ts', symbol: 'createCategory' }];
+t('không ai tự chuyển sang Hoàn thành, kể cả nhóm trưởng', () => {
+  assert.strictEqual(as(AN, { action: 'setStatus', id: 'T020', status: 'todo' }).code, 'forbidden');
+  assert.strictEqual(as(VINH, { action: 'setStatus', id: 'T020', status: 'done' }).code, 'need_review');
+  assert.strictEqual(as(TUNG, { action: 'setStatus', id: 'T021', status: 'done' }).code, 'need_review');
+  assert.strictEqual(as(TUNG, { action: 'saveTask', task: { id: 'T021', name: 'x', sprint: 2, us: 'US-08', type: 'Lập trình', assignee: TUNG, est: 21, status: 'done' } }).code, 'need_review');
+  assert.strictEqual(as(AN, { action: 'saveTask', task: { name: 'Task mới', sprint: 3, us: 'US-14', type: 'Lập trình', assignee: AN, est: 2, status: 'done' } }).code, 'need_review');
 });
-t('task cuối của story bị chặn nếu chưa nghiệm thu', () => {
-  const r = as(VINH, { action: 'setStatus', id: 'T020', status: 'done' });
-  assert.strictEqual(r.code, 'need_acceptance', JSON.stringify(r));
-});
-t('người không có task trong story không nghiệm thu được', () => {
-  assert.strictEqual(as(AN, { action: 'setAcceptance', us: 'US-07', kind: 'ac', idx: 0, on: true }).code, 'forbidden');
-});
-t('tích đủ tiêu chí thì hoàn thành được, giờ tự đầy, story Hoàn thành', () => {
-  const nAc = (env.get().data.acceptance['US-07'] && Object.keys(env.get().data.acceptance['US-07'].ac).length);
-  for (let i = 0; i < nAc; i++) assert(as(VINH, { action: 'setAcceptance', us: 'US-07', kind: 'ac', idx: i, on: true }).ok);
-  for (let i = 0; i < 3; i++) assert(as(VINH, { action: 'setAcceptance', us: 'US-07', kind: 'dod', idx: i, on: true }).ok);
-  assert.strictEqual(as(VINH, { action: 'setStatus', id: 'T020', status: 'done' }).code, 'need_acceptance', 'thiếu 1 DoD vẫn phải chặn');
-  assert(as(VINH, { action: 'setAcceptance', us: 'US-07', kind: 'dod', idx: 3, on: true }).ok);
-  const r = as(VINH, { action: 'setStatus', id: 'T020', status: 'done' });
+t('gửi duyệt: chỉ người làm; task Lập trình phải có file + class/hàm có thật trên GitHub', () => {
+  assert.strictEqual(as(AN, { action: 'submitReview', id: 'T021', evidence: EV_CODE }).code, 'forbidden');
+  let r = as(TUNG, { action: 'submitReview', id: 'T021', evidence: [{ link: 'https://drive.google.com/x' }] });
+  assert.strictEqual(r.code, 'evidence', 'Lập trình không chấp nhận chỉ có link');
+  r = as(TUNG, { action: 'submitReview', id: 'T021', evidence: [{ path: 'server/controllers/khong-co.ts', symbol: 'createCategory' }] });
+  assert.strictEqual(r.code, 'evidence'); assert(r.error.includes('Không có file'), r.error);
+  r = as(TUNG, { action: 'submitReview', id: 'T021', evidence: [{ path: 'server/controllers/category.controller.ts', symbol: 'deleteCategory' }] });
+  assert.strictEqual(r.code, 'evidence'); assert(r.error.includes('không thấy class/hàm "deleteCategory"'), r.error);
+  r = as(TUNG, { action: 'submitReview', id: 'T021', evidence: [{ path: '../secret', symbol: 'x' }] });
+  assert.strictEqual(r.code, 'bad_request');
+  r = as(TUNG, { action: 'submitReview', id: 'T021', evidence: EV_CODE.concat([{ path: 'client/app/components/Course/CourseCard.tsx', symbol: 'CourseCard' }, { path: 'server/controllers/category.controller.ts', symbol: 'CategoryService' }]) });
   assert(r.ok, JSON.stringify(r));
-  const task = r.data.tasks.find(x => x.id === 'T020');
-  assert.strictEqual(task.done, 8); assert.strictEqual(task.status, 'done'); assert.strictEqual(task.updatedBy, VINH);
+  const t21 = r.data.tasks.find(x => x.id === 'T021');
+  assert.strictEqual(t21.status, 'review'); assert.strictEqual(t21.evidence.length, 3);
+  assert(env.fetched.some(u => u.includes('raw.githubusercontent.com/tung0901205/english-lms/main/server/controllers/category.controller.ts')));
+  assert.strictEqual(env.sheets.find(s => s.name === 'Tasks').data.find(x => x[0] === 'T021')[8], 'Chờ duyệt');
+});
+t('không tự duyệt; người khác trả lại phải ghi lý do', () => {
+  assert.strictEqual(as(TUNG, { action: 'reviewTask', id: 'T021', decision: 'approve' }).code, 'forbidden');
+  assert.strictEqual(as(AN, { action: 'reviewTask', id: 'T021', decision: 'reject' }).code, 'bad_request');
+  const r = as(AN, { action: 'reviewTask', id: 'T021', decision: 'reject', comment: 'Thiếu xử lý lỗi trùng tên' });
+  const x = r.data.tasks.find(y => y.id === 'T021');
+  assert.strictEqual(x.status, 'doing'); assert(x.reviewNote.includes('Thiếu xử lý lỗi'));
+  assert(r.data.log.some(l => l.action === 'Trả lại task' && l.by === AN));
+});
+t('code bị xóa khỏi GitHub thì không duyệt được', () => {
+  assert(as(TUNG, { action: 'submitReview', id: 'T021', evidence: EV_CODE }).ok);
+  const keep = env.repo['main:server/controllers/category.controller.ts'];
+  env.repo['main:server/controllers/category.controller.ts'] = 'export const other = 1;';
+  const r = as(AN, { action: 'reviewTask', id: 'T021', decision: 'approve' });
+  assert.strictEqual(r.code, 'evidence'); assert(r.error.startsWith('Không duyệt được'), r.error);
+  env.repo['main:server/controllers/category.controller.ts'] = keep;
+});
+t('task không phải Lập trình: minh chứng là file hoặc link; task cuối story cần người duyệt nghiệm thu', () => {
+  let r = as(VINH, { action: 'submitReview', id: 'T020', evidence: [{ path: 'server/tests/category.test.ts' }, { link: 'https://docs.google.com/document/d/abc', desc: 'Biên bản test' }] });
+  assert(r.ok, JSON.stringify(r));
+  assert.strictEqual(as(VINH, { action: 'setAcceptance', us: 'US-07', kind: 'ac', idx: 0, on: true }).code, 'forbidden', 'người làm không tự nghiệm thu');
+  assert.strictEqual(as(VINH, { action: 'reviewTask', id: 'T020', decision: 'approve' }).code, 'forbidden');
+  assert.strictEqual(as(HIEP, { action: 'reviewTask', id: 'T020', decision: 'approve' }).code, 'need_acceptance');
+  const nAc = Object.keys(env.get().data.acceptance['US-07'].ac).length;
+  for (let i = 0; i < nAc; i++) assert(as(HIEP, { action: 'setAcceptance', us: 'US-07', kind: 'ac', idx: i, on: true }).ok);
+  for (let i = 0; i < 3; i++) assert(as(HIEP, { action: 'setAcceptance', us: 'US-07', kind: 'dod', idx: i, on: true }).ok);
+  assert.strictEqual(as(HIEP, { action: 'reviewTask', id: 'T020', decision: 'approve' }).code, 'need_acceptance', 'thiếu 1 DoD vẫn chặn');
+  assert(as(HIEP, { action: 'setAcceptance', us: 'US-07', kind: 'dod', idx: 3, on: true }).ok);
+  r = as(HIEP, { action: 'reviewTask', id: 'T020', decision: 'approve' });
+  assert(r.ok, JSON.stringify(r));
+  const x = r.data.tasks.find(y => y.id === 'T020');
+  assert.strictEqual(x.status, 'done'); assert.strictEqual(x.done, 8); assert.strictEqual(x.reviewer, HIEP);
   const storyRow = env.sheets.find(s => s.name === 'Trạng thái Story').data.find(r => r[0] === 'US-07');
   assert.strictEqual(storyRow[13], 'Hoàn thành');
-  const lg = r.data.log.find(l => l.action === 'Đổi trạng thái' && l.code === 'T020');
-  assert(lg && lg.by === VINH && lg.from === 'Đang làm' && lg.to === 'Hoàn thành');
+  const lg = r.data.log.find(l => l.action === 'Duyệt – Hoàn thành' && l.code === 'T020');
+  assert(lg && lg.by === HIEP && lg.detail.includes('Người làm: ' + VINH), JSON.stringify(lg));
 });
-t('kéo ngược về Đang làm trả lại giờ cũ, về Chưa làm thì 0', () => {
+t('mở lại task đã xong: trả giờ cũ, xóa người duyệt; về Chưa làm thì 0', () => {
   let r = as(VINH, { action: 'setStatus', id: 'T020', status: 'doing' });
-  assert.strictEqual(r.data.tasks.find(x => x.id === 'T020').done, 0);
+  let x = r.data.tasks.find(y => y.id === 'T020');
+  assert.strictEqual(x.status, 'doing'); assert.strictEqual(x.reviewer, '');
   r = as(TUNG, { action: 'setHours', id: 'T021', done: 5 });
-  assert.strictEqual(r.data.tasks.find(x => x.id === 'T021').done, 5);
-  r = as(TUNG, { action: 'setStatus', id: 'T021', status: 'done' });
-  assert(r.ok, JSON.stringify(r));
-  r = as(TUNG, { action: 'setStatus', id: 'T021', status: 'doing' });
-  assert.strictEqual(r.data.tasks.find(x => x.id === 'T021').done, 5, 'trả lại 5 giờ');
+  assert.strictEqual(r.data.tasks.find(y => y.id === 'T021').done, 5);
   r = as(TUNG, { action: 'setStatus', id: 'T021', status: 'todo' });
-  assert.strictEqual(r.data.tasks.find(x => x.id === 'T021').done, 0);
+  assert.strictEqual(r.data.tasks.find(y => y.id === 'T021').done, 0);
 });
 t('nhập giờ cho task Chưa làm tự chuyển Đang làm', () => {
   const r = as(HIEP, { action: 'setHours', id: 'T031', done: 3 });
@@ -115,7 +147,7 @@ t('chỉ nhóm trưởng đổi được lịch; đổi lịch cập nhật hạ
   const today = new Date(); const s = new Date(today.getTime() - (14 + 3) * 864e5);
   const iso = s.toISOString().slice(0, 10);
   let r = as(TUNG, { action: 'setSettings', settings: { activeSprint: 2, projectStart: iso } });
-  assert.deepStrictEqual(r.data.settings, { activeSprint: 2, projectStart: iso });
+  assert.deepStrictEqual(r.data.settings, { activeSprint: 2, projectStart: iso, githubRepo: 'tung0901205/english-lms', githubBranch: 'main' });
   const t1 = r.data.tasks.find(x => x.id === 'T001');
   assert.strictEqual(t1.due, new Date(s.getTime() + 13 * 864e5).toISOString().slice(0, 10));
   r = as(HIEP, { action: 'setHours', id: 'T027', done: 4 });
@@ -140,19 +172,31 @@ t('AI tắt khi chưa có khóa, bật khi có khóa', () => {
 });
 t('Log ghi đủ người + thao tác', () => {
   const log = env.get().data.log;
-  ['Đổi trạng thái', 'Cập nhật giờ', 'Thêm task', 'Xóa task', 'Tích nghiệm thu', 'Ghi nhận lỗi', 'Đóng lỗi', 'Đổi lịch dự án', 'Ghi Burndown', 'Dùng trợ lý AI']
+  ['Đổi trạng thái', 'Gửi duyệt', 'Duyệt – Hoàn thành', 'Trả lại task', 'Cập nhật giờ', 'Thêm task', 'Xóa task', 'Tích nghiệm thu', 'Ghi nhận lỗi', 'Đóng lỗi', 'Đổi lịch dự án', 'Ghi Burndown', 'Dùng trợ lý AI']
     .forEach(a => assert(log.some(l => l.action === a), a));
   assert(log.every(l => l.by));
 });
-t('lỗi mức Cao đang mở chặn hoàn thành story dù đã tích đủ', () => {
-  let r = as(VINH, { action: 'addIssue', issue: { title: 'Khóa tài khoản lỗi', us: 'US-07', sprint: 2, severity: 'Cao', owner: VINH } });
-  assert.strictEqual(as(VINH, { action: 'setStatus', id: 'T020', status: 'done' }).code, 'need_acceptance');
-  r = as(VINH, { action: 'toggleIssue', code: 'ISS-04' });
-  assert(as(VINH, { action: 'setStatus', id: 'T020', status: 'done' }).ok);
+t('lỗi mức Cao đang mở chặn duyệt task cuối dù đã tích đủ', () => {
+  assert(as(VINH, { action: 'submitReview', id: 'T020', evidence: [{ path: 'server/tests/category.test.ts' }] }).ok);
+  as(VINH, { action: 'addIssue', issue: { title: 'Khóa tài khoản lỗi', us: 'US-07', sprint: 2, severity: 'Cao', owner: VINH } });
+  assert.strictEqual(as(AN, { action: 'reviewTask', id: 'T020', decision: 'approve' }).code, 'need_acceptance');
+  as(VINH, { action: 'toggleIssue', code: 'ISS-04' });
+  assert(as(AN, { action: 'reviewTask', id: 'T020', decision: 'approve' }).ok);
 });
 t('trigger hằng ngày chạy được', () => { env.api.ghiBurndownHangNgay(); });
 t('PIN không nằm trong bất kỳ sheet nào', () => {
   const all = JSON.stringify(env.sheets.map(s => s.data));
   Object.values(PIN).forEach(p => assert(!all.includes('"' + p + '"')));
+});
+t('Google Sheet cũ (thiếu cột Minh chứng…) tự được bổ sung cột khi có thao tác đầu tiên', () => {
+  const tk = env.sheets.find(s => s.name === 'Tasks');
+  tk.data.forEach(r => r.splice(17));
+  delete env.props.SCHEMA_V;
+  env.sheets.find(s => s.name === 'Cài đặt').data = env.sheets.find(s => s.name === 'Cài đặt').data.filter(r => !String(r[0]).startsWith('github'));
+  const r = as(TUNG, { action: 'submitReview', id: 'T021', evidence: EV_CODE });
+  assert(r.ok, JSON.stringify(r));
+  assert.deepStrictEqual(tk.data[0].slice(17), ['Minh chứng', 'Người duyệt', 'Duyệt lúc', 'Phản hồi duyệt']);
+  assert.strictEqual(r.data.tasks.find(x => x.id === 'T021').evidence[0].symbol, 'createCategory');
+  assert.strictEqual(r.data.settings.githubRepo, 'tung0901205/english-lms');
 });
 console.log(`\n${ok} nhóm kiểm thử đều đạt.`);

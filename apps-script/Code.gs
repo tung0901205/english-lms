@@ -14,7 +14,8 @@ const SH = {
 };
 const COLS = {
   TASKS: ['ID', 'Sprint', 'User Story', 'Tên việc', 'Loại', 'Người phụ trách', 'Giờ ước tính', 'Giờ đã làm',
-    'Trạng thái', '% hoàn thành', 'Giờ tính tiến độ', 'Hạn', 'Ghi chú', 'Thứ tự', 'Cập nhật lúc', 'Cập nhật bởi', 'Giờ trước khi hoàn thành'],
+    'Trạng thái', '% hoàn thành', 'Giờ tính tiến độ', 'Hạn', 'Ghi chú', 'Thứ tự', 'Cập nhật lúc', 'Cập nhật bởi', 'Giờ trước khi hoàn thành',
+    'Minh chứng', 'Người duyệt', 'Duyệt lúc', 'Phản hồi duyệt'],
   STORIES: ['Mã US', 'Sprint', 'Theme', 'Epic', 'Tên User Story', 'User Story', 'MoSCoW', 'Story Point', 'Giờ ước tính',
     'Tiêu chí chấp nhận', 'Phụ thuộc', 'Đầu mối', 'Tiến độ %', 'Trạng thái', 'Nghiệm thu'],
   ACC: ['Mã US', 'Loại', 'STT', 'Nội dung', 'Đạt', 'Người xác nhận', 'Lúc'],
@@ -25,8 +26,9 @@ const COLS = {
   MEMBERS: ['Tên', 'Vai trò', 'Email'],
   SETTINGS: ['Khóa', 'Giá trị', 'Ghi chú'],
 };
-const ST_LABEL = { todo: 'Chưa làm', doing: 'Đang làm', done: 'Hoàn thành' };
-const ST_KEY = { 'Chưa làm': 'todo', 'Đang làm': 'doing', 'Hoàn thành': 'done' };
+const ST_LABEL = { todo: 'Chưa làm', doing: 'Đang làm', review: 'Chờ duyệt', done: 'Hoàn thành' };
+const ST_KEY = { 'Chưa làm': 'todo', 'Đang làm': 'doing', 'Chờ duyệt': 'review', 'Hoàn thành': 'done' };
+const DEFAULT_REPO = { repo: 'tung0901205/english-lms', branch: 'main' };
 const TYPES = ['Phân tích', 'Thiết kế', 'Lập trình', 'Kiểm thử'];
 const DOD = [
   'Code đã được review và merge vào nhánh chính',
@@ -59,6 +61,7 @@ function doPost(e) {
     return json_({ ok: false, code: 'busy', error: 'Hệ thống đang bận, thử lại sau vài giây.' });
   }
   try {
+    if (PropertiesService.getScriptProperties().getProperty('SCHEMA_V') !== '2') migrateSchema_();
     const out = handle_(req) || {};
     if (out.ok === false) return json_(out);
     if (req.action !== 'ai' && req.action !== 'login') syncReportSafe_();
@@ -90,6 +93,8 @@ function handle_(req) {
     case 'setHours': return setHours_(me, req.id, req.done);
     case 'saveTask': return saveTask_(me, req.task || {});
     case 'deleteTask': return deleteTask_(me, req.id);
+    case 'submitReview': return submitReview_(me, req.id, req.evidence, req.note);
+    case 'reviewTask': return reviewTask_(me, req.id, req.decision, req.comment);
     case 'setAcceptance': return setAcceptance_(me, req.us, req.kind, req.idx, req.on);
     case 'addIssue': return addIssue_(me, req.issue || {});
     case 'toggleIssue': return toggleIssue_(me, req.code);
@@ -176,6 +181,8 @@ function readSettings_() {
   return {
     activeSprint: Math.max(1, Math.min(5, parseInt(get('activeSprint'), 10) || 1)),
     projectStart: dateText_(get('projectStart')) || '2026-09-28',
+    githubRepo: String(get('githubRepo') || DEFAULT_REPO.repo).trim(),
+    githubBranch: String(get('githubBranch') || DEFAULT_REPO.branch).trim(),
   };
 }
 function writeSetting_(k, v) {
@@ -210,7 +217,9 @@ function toTask_(r) {
     est: +r['Giờ ước tính'] || 0, done: +r['Giờ đã làm'] || 0, status: ST_KEY[r['Trạng thái']] || 'todo',
     note: String(r['Ghi chú'] || ''), order: +r['Thứ tự'] || 0, due: dateText_(r['Hạn']),
     updatedAt: timeText_(r['Cập nhật lúc']), updatedBy: String(r['Cập nhật bởi'] || ''),
-    doneBefore: r['Giờ trước khi hoàn thành'] === '' ? null : +r['Giờ trước khi hoàn thành'], _row: r._row,
+    doneBefore: r['Giờ trước khi hoàn thành'] === '' || r['Giờ trước khi hoàn thành'] === undefined ? null : +r['Giờ trước khi hoàn thành'],
+    evidence: parseEvidence_(r['Minh chứng']), reviewer: String(r['Người duyệt'] || ''), reviewedAt: timeText_(r['Duyệt lúc'] || ''),
+    reviewNote: String(r['Phản hồi duyệt'] || ''), _row: r._row,
   };
 }
 function readTasks_() { return readRows_(SH.TASKS).map(toTask_).filter(t => t.id); }
@@ -223,6 +232,8 @@ function saveTaskRow_(t, by, st) {
     'Giờ ước tính': t.est, 'Giờ đã làm': t.done, 'Trạng thái': ST_LABEL[t.status], '% hoàn thành': t.est ? Math.round(h / t.est * 100) / 100 : 0,
     'Giờ tính tiến độ': h, 'Hạn': utcText_(sprintEnd_(t.sprint, st)), 'Ghi chú': t.note, 'Thứ tự': t.order,
     'Cập nhật lúc': nowText_(), 'Cập nhật bởi': by, 'Giờ trước khi hoàn thành': t.doneBefore === null || t.doneBefore === undefined ? '' : t.doneBefore,
+    'Minh chứng': t.evidence && t.evidence.length ? JSON.stringify(t.evidence) : '', 'Người duyệt': t.reviewer || '', 'Duyệt lúc': t.reviewedAt || '',
+    'Phản hồi duyệt': t.reviewNote || '',
   };
   if (t._row) writeRow_(SH.TASKS, COLS.TASKS, t._row, row); else appendRow_(SH.TASKS, COLS.TASKS, row);
 }
@@ -375,13 +386,12 @@ function setStatus_(me, id, status) {
   if (!t) fail_('not_found', 'Không tìm thấy task ' + id + '.');
   requireEdit_(me, t);
   if (t.status === status) return { msg: 'Không có thay đổi.' };
+  if (status === 'done') fail_('need_review', 'Không ai tự chuyển task sang Hoàn thành. Người làm bấm "Gửi duyệt" kèm minh chứng trên GitHub, sau đó một thành viên khác duyệt.');
+  if (status === 'review') fail_('need_review', 'Dùng nút "Gửi duyệt" để nộp minh chứng (file và class/hàm trên GitHub).');
   const from = t.status;
-  if (status === 'done') {
-    gateDone_(t, tasks);
-    t.doneBefore = from === 'done' ? (t.doneBefore || 0) : Math.min(t.done, t.est);
-    t.done = t.est;
-  } else if (status === 'todo') { t.done = 0; t.doneBefore = null; }
+  if (status === 'todo') { t.done = 0; t.doneBefore = null; }
   else if (from === 'done') { const back = +t.doneBefore || 0; t.done = back < t.est ? back : 0; t.doneBefore = null; }
+  if (from === 'done' || from === 'review') { t.reviewer = ''; t.reviewedAt = ''; }
   t.status = status;
   const st = readSettings_();
   saveTaskRow_(t, me.name, st);
@@ -401,7 +411,7 @@ function setHours_(me, id, done) {
   const fromH = t.done, fromS = t.status;
   t.done = v;
   if (t.status === 'todo' && v > 0) t.status = 'doing';
-  if (t.status === 'done' && v < t.est) { t.status = 'doing'; t.doneBefore = null; }
+  if (t.status === 'done' && v < t.est) { t.status = 'doing'; t.doneBefore = null; t.reviewer = ''; t.reviewedAt = ''; }
   saveTaskRow_(t, me.name, readSettings_());
   log_(me.name, 'Cập nhật giờ', t.id, fromH + ' giờ', v + ' giờ', t.name + (fromS !== t.status ? ' · trạng thái ' + ST_LABEL[fromS] + ' → ' + ST_LABEL[t.status] : ''));
   recomputeStories_();
@@ -428,7 +438,8 @@ function saveTask_(me, d) {
     requireEdit_(me, t);
     if (base.assignee !== t.assignee && !me.leader) fail_('forbidden', 'Chỉ nhóm trưởng mới đổi được người phụ trách.');
     const before = JSON.stringify([t.name, t.sprint, t.us, t.type, t.assignee, t.est, t.done, t.status, t.note]);
-    if (base.status === 'done' && t.status !== 'done') gateDone_(Object.assign({}, t, { us: base.us }), tasks);
+    if (base.status === 'done' && t.status !== 'done') fail_('need_review', 'Task chỉ thành Hoàn thành khi được một thành viên khác duyệt.');
+    if (base.status === 'review' && t.status !== 'review') fail_('need_review', 'Dùng nút "Gửi duyệt" để nộp minh chứng.');
     const n = Object.assign(t, base);
     normalize_(n, t.status === 'done' && base.status === 'done' ? t.doneBefore : undefined);
     saveTaskRow_(n, me.name, st);
@@ -441,7 +452,7 @@ function saveTask_(me, d) {
   const max = tasks.reduce((a, t) => Math.max(a, +String(t.id).replace(/\D/g, '') || 0), 0);
   const id = 'T' + ('00' + (max + 1)).slice(-3);
   const t = Object.assign({ id: id, order: tasks.reduce((a, x) => Math.max(a, x.order), 0) + 1, doneBefore: null }, base);
-  if (t.status === 'done') gateDone_(t, tasks.concat([t]));
+  if (t.status === 'done' || t.status === 'review') fail_('need_review', 'Task mới phải bắt đầu ở Chưa làm hoặc Đang làm, rồi gửi duyệt khi xong.');
   normalize_(t);
   saveTaskRow_(t, me.name, st);
   log_(me.name, 'Thêm task', id, '', ST_LABEL[t.status], t.name + ' · ' + t.us + ' · ' + t.assignee + ' · ' + t.est + ' giờ');
@@ -468,7 +479,8 @@ function deleteTask_(me, id) {
 function setAcceptance_(me, us, kind, idx, on) {
   us = String(us || ''); idx = +idx;
   const tasks = readTasks_().filter(t => t.us === us);
-  if (!me.leader && !tasks.some(t => t.assignee === me.name)) fail_('forbidden', 'Chỉ nhóm trưởng hoặc người có task trong ' + us + ' mới nghiệm thu được.');
+  const mine = tasks.filter(t => t.assignee === me.name && t.status !== 'done');
+  if (mine.length) fail_('forbidden', 'Bạn còn ' + mine.map(t => t.id).join(', ') + ' chưa được duyệt trong ' + us + ' nên không tự nghiệm thu được. Thành viên khác nghiệm thu khi duyệt task cuối của story.');
   const label = kind === 'dod' ? 'DoD' : 'Tiêu chí';
   const r = readRows_(SH.ACC).find(x => String(x['Mã US']) === us && x['Loại'] === label && +x['STT'] === idx + 1);
   if (!r) fail_('not_found', 'Không tìm thấy tiêu chí.');
@@ -657,14 +669,17 @@ function setup() {
     ['activeSprint', st.activeSprint, 'Sprint đang chạy (1–5). Đổi trên web bằng nút Lịch dự án.'],
     ['projectStart', st.projectStart, 'Ngày bắt đầu dự án (yyyy-mm-dd). Mỗi Sprint 14 ngày.'],
     ['projectName', S.projectName, 'Tên đề tài'],
+    ['githubRepo', DEFAULT_REPO.repo, 'Repo GitHub chứa code (chủ/tên-repo). Khi duyệt task, script kiểm tra file và class/hàm có thật trong repo này.'],
+    ['githubBranch', DEFAULT_REPO.branch, 'Nhánh code dùng để kiểm tra minh chứng'],
   ], [140, 160, 420], ['Giá trị']);
+  migrateSchema_();
   make(SH.MEMBERS, COLS.MEMBERS, S.members.map(m => [m.name, m.role, m.email || '']), [200, 140, 240]);
   const stObj = { activeSprint: st.activeSprint, projectStart: st.projectStart };
   make(SH.TASKS, COLS.TASKS, S.tasks.map(t => {
     const h = t.status === 'done' ? t.est : t.status === 'todo' ? 0 : Math.min(t.done, t.est);
     return [t.id, t.sprint, t.us, t.name, t.type, t.assignee, t.est, t.done, ST_LABEL[t.status], t.est ? Math.round(h / t.est * 100) / 100 : 0, h,
-      utcText_(sprintEnd_(t.sprint, stObj)), t.note, t.order, nowText_(), 'Nhập từ trang cũ', ''];
-  }), [60, 60, 80, 280, 90, 160, 90, 90, 100, 100, 110, 100, 220, 70, 150, 140, 110], ['Hạn', 'Cập nhật lúc']);
+      utcText_(sprintEnd_(t.sprint, stObj)), t.note, t.order, nowText_(), 'Nhập từ trang cũ', '', '', '', '', ''];
+  }), [60, 60, 80, 280, 90, 160, 90, 90, 100, 100, 110, 100, 220, 70, 150, 140, 110, 320, 150, 150, 260], ['Hạn', 'Cập nhật lúc', 'Minh chứng', 'Duyệt lúc', 'Phản hồi duyệt']);
   make(SH.STORIES, COLS.STORIES, S.stories.map(s => [s.id, s.sprint, s.theme, s.epic, s.title, s.story, s.prio, s.sp, s.eff, s.ac, s.dep, s.lead, 0, '', '']),
     [70, 60, 160, 160, 220, 320, 80, 80, 80, 360, 120, 140, 90, 120, 90]);
   const accRows = [];
@@ -723,6 +738,201 @@ function setup() {
 }
 
 /* =========================================================
+ *  GỬI DUYỆT / DUYỆT TASK + KIỂM TRA MINH CHỨNG TRÊN GITHUB
+ *  - Người làm task chỉ được "Gửi duyệt", kèm minh chứng: file trong repo + tên class/hàm/component.
+ *  - Script tải file từ GitHub và kiểm tra class/hàm có thật. Không có thì không cho gửi.
+ *  - Một thành viên KHÁC (không phải người làm) duyệt → Hoàn thành; khi duyệt, script kiểm tra GitHub lần nữa.
+ *  - Task cuối của User Story: người duyệt phải tích đủ tiêu chí chấp nhận + DoD.
+ * ========================================================= */
+function parseEvidence_(v) {
+  if (!v) return [];
+  try { const a = JSON.parse(String(v)); return Array.isArray(a) ? a : []; } catch (e) { return [{ link: String(v) }]; }
+}
+function cleanEvidence_(list, type) {
+  const out = [];
+  (Array.isArray(list) ? list : []).slice(0, 10).forEach(x => {
+    if (!x) return;
+    const path = String(x.path || '').trim().replace(/^\/+/, '').replace(/\\/g, '/');
+    const symbol = String(x.symbol || '').trim();
+    const link = String(x.link || '').trim();
+    if (path) {
+      if (!/^[\w.\-\/\[\]()@ ]+$/.test(path) || path.indexOf('..') >= 0) fail_('bad_request', 'Đường dẫn file không hợp lệ: ' + path);
+      if (symbol && !/^[A-Za-z_$][\w$]*$/.test(symbol)) fail_('bad_request', 'Tên class/hàm không hợp lệ: ' + symbol);
+      out.push({ path: path, symbol: symbol });
+    } else if (link) {
+      if (!/^https?:\/\//i.test(link)) fail_('bad_request', 'Link minh chứng phải bắt đầu bằng http:// hoặc https://');
+      out.push({ link: link.slice(0, 300), desc: String(x.desc || '').slice(0, 200) });
+    }
+  });
+  if (!out.length) fail_('evidence', 'Cần ít nhất một minh chứng.');
+  if (type === 'Lập trình' && !out.some(e => e.path && e.symbol)) {
+    fail_('evidence', 'Task Lập trình phải có ít nhất một file code trên GitHub kèm tên class/hàm/component trong file đó.');
+  }
+  return out;
+}
+function githubFile_(st, path, cache) {
+  if (cache[path] !== undefined) return cache[path];
+  const url = 'https://raw.githubusercontent.com/' + st.githubRepo + '/' + encodeURIComponent(st.githubBranch) + '/' +
+    path.split('/').map(encodeURIComponent).join('/');
+  const headers = {};
+  const token = PropertiesService.getScriptProperties().getProperty('GITHUB_TOKEN');
+  if (token) headers.Authorization = 'token ' + token;
+  let res;
+  try { res = UrlFetchApp.fetch(url, { muteHttpExceptions: true, headers: headers, followRedirects: true }); }
+  catch (e) { fail_('github', 'Không kết nối được GitHub, thử lại sau ít phút.'); }
+  const code = res.getResponseCode();
+  if (code === 404) return (cache[path] = null);
+  if (code !== 200) fail_('github', 'GitHub trả lỗi ' + code + ' khi đọc ' + path + '. Thử lại sau.');
+  return (cache[path] = res.getContentText());
+}
+function hasSymbol_(src, symbol) {
+  const s = symbol.replace(/\$/g, '\\$');
+  return new RegExp('(^|[^\\w$])(class|function\\*?|interface|type|enum|const|let|var|def|struct|record)\\s+' + s + '(?![\\w$])', 'm').test(src) ||
+    new RegExp('(^|[^\\w$])' + s + '\\s*[:=]\\s*(async\\s+)?(function|\\(|[\\w$]+\\s*=>|React\\.|styled|memo|forwardRef|createSlice|createAsyncThunk|create)', 'm').test(src) ||
+    new RegExp('^\\s*(public|private|protected|static|async|export|default|\\s)*' + s + '\\s*\\([^)]*\\)\\s*[:{]', 'm').test(src);
+}
+/** Kiểm tra từng minh chứng; trả về danh sách lỗi (rỗng = đạt). */
+function verifyEvidence_(list, st) {
+  const cache = {}, errs = [];
+  list.forEach(e => {
+    if (!e.path) return;
+    const src = githubFile_(st, e.path, cache);
+    if (src === null) { errs.push('Không có file "' + e.path + '" trên GitHub (' + st.githubRepo + ', nhánh ' + st.githubBranch + ').'); return; }
+    if (e.symbol && !hasSymbol_(src, e.symbol)) errs.push('File "' + e.path + '" có trên GitHub nhưng không thấy class/hàm "' + e.symbol + '".');
+  });
+  return errs;
+}
+function evidenceText_(list) {
+  return list.map(e => e.path ? e.path + (e.symbol ? ' › ' + e.symbol : '') : e.link).join(' | ');
+}
+
+function submitReview_(me, id, evidence, note) {
+  const tasks = readTasks_();
+  const t = tasks.find(x => x.id === String(id));
+  if (!t) fail_('not_found', 'Không tìm thấy task ' + id + '.');
+  if (t.assignee !== me.name) fail_('forbidden', 'Chỉ ' + t.assignee + ' (người làm ' + t.id + ') mới gửi duyệt được.');
+  if (t.status === 'done') fail_('bad_request', t.id + ' đã hoàn thành.');
+  const st = readSettings_();
+  const ev = cleanEvidence_(evidence, t.type);
+  const errs = verifyEvidence_(ev, st);
+  if (errs.length) fail_('evidence', errs.join(' '));
+  const from = t.status;
+  t.evidence = ev; t.status = 'review'; t.reviewer = ''; t.reviewedAt = ''; t.reviewNote = '';
+  if (t.done <= 0) t.done = t.est;
+  saveTaskRow_(t, me.name, st);
+  log_(me.name, 'Gửi duyệt', t.id, ST_LABEL[from], ST_LABEL.review, t.name + ' · Minh chứng: ' + evidenceText_(ev) + (note ? ' · ' + String(note).slice(0, 200) : ''));
+  recomputeStories_();
+  autoBurn_(t.sprint, me.name);
+  return { msg: t.id + ': đã gửi duyệt. Minh chứng trên GitHub hợp lệ.' };
+}
+
+function reviewTask_(me, id, decision, comment) {
+  const tasks = readTasks_();
+  const t = tasks.find(x => x.id === String(id));
+  if (!t) fail_('not_found', 'Không tìm thấy task ' + id + '.');
+  if (t.status !== 'review') fail_('bad_request', t.id + ' không ở trạng thái Chờ duyệt.');
+  if (t.assignee === me.name) fail_('forbidden', 'Không được tự duyệt task của mình. Nhờ một thành viên khác duyệt ' + t.id + '.');
+  const st = readSettings_();
+  if (decision === 'reject') {
+    const c = String(comment || '').trim();
+    if (!c) fail_('bad_request', 'Ghi lý do trả lại để người làm biết cần sửa gì.');
+    t.status = 'doing'; t.reviewer = me.name; t.reviewedAt = nowText_(); t.reviewNote = 'Trả lại: ' + c.slice(0, 400);
+    saveTaskRow_(t, me.name, st);
+    log_(me.name, 'Trả lại task', t.id, ST_LABEL.review, ST_LABEL.doing, t.name + ' · Lý do: ' + c.slice(0, 300));
+    recomputeStories_();
+    autoBurn_(t.sprint, me.name);
+    return { msg: 'Đã trả lại ' + t.id + ' cho ' + t.assignee };
+  }
+  if (decision !== 'approve') fail_('bad_request', 'Quyết định không hợp lệ.');
+  const errs = verifyEvidence_(t.evidence || [], st);
+  if (errs.length) fail_('evidence', 'Không duyệt được: ' + errs.join(' '));
+  if (t.type === 'Lập trình' && !(t.evidence || []).some(e => e.path && e.symbol)) fail_('evidence', 'Task Lập trình chưa có minh chứng code trên GitHub.');
+  gateDone_(t, tasks);
+  t.doneBefore = Math.min(t.done, t.est); t.done = t.est; t.status = 'done';
+  t.reviewer = me.name; t.reviewedAt = nowText_(); t.reviewNote = String(comment || '').trim().slice(0, 400);
+  saveTaskRow_(t, me.name, st);
+  log_(me.name, 'Duyệt – Hoàn thành', t.id, ST_LABEL.review, ST_LABEL.done, t.name + ' · Người làm: ' + t.assignee + ' · Đã kiểm tra GitHub: ' + evidenceText_(t.evidence || []));
+  recomputeStories_();
+  autoBurn_(t.sprint, me.name);
+  return { msg: t.id + ': đã duyệt, Hoàn thành' };
+}
+
+/** Thêm cột mới vào sheet Tasks (bản cũ thiếu cột Minh chứng / Người duyệt…) và các khóa cài đặt GitHub. */
+function migrateSchema_() {
+  const ss = ss_();
+  const sh = ss.getSheetByName(SH.TASKS);
+  if (sh) {
+    const head = sh.getRange(1, 1, 1, Math.max(1, sh.getLastColumn())).getValues()[0].map(String);
+    COLS.TASKS.forEach((c, i) => {
+      if (head.indexOf(c) < 0) {
+        sh.getRange(1, i + 1).setValue(c).setFontWeight('bold').setBackground('#14213D').setFontColor('#FFFFFF');
+        sh.getRange(2, i + 1, Math.max(1, sh.getMaxRows() - 1), 1).setNumberFormat('@');
+      }
+    });
+  }
+  if (ss.getSheetByName(SH.SETTINGS)) {
+    const rows = readRows_(SH.SETTINGS);
+    if (!rows.some(r => r['Khóa'] === 'githubRepo')) appendRow_(SH.SETTINGS, COLS.SETTINGS, { 'Khóa': 'githubRepo', 'Giá trị': DEFAULT_REPO.repo, 'Ghi chú': 'Repo GitHub chứa code (chủ/tên-repo) để kiểm tra minh chứng khi duyệt task' });
+    if (!rows.some(r => r['Khóa'] === 'githubBranch')) appendRow_(SH.SETTINGS, COLS.SETTINGS, { 'Khóa': 'githubBranch', 'Giá trị': DEFAULT_REPO.branch, 'Ghi chú': 'Nhánh code dùng để kiểm tra minh chứng' });
+  }
+  PropertiesService.getScriptProperties().setProperty('SCHEMA_V', '2');
+}
+
+/* =========================================================
+ *  NHẬP BÙ TIẾN ĐỘ: Sprint 2–5 đã hoàn thành đúng lịch nhưng chưa cập nhật lên Scrum Board.
+ *  Chạy một lần trong Apps Script (chạy lại không sao). Mọi dòng đều ghi rõ "Nhập bù" trong Log.
+ * ========================================================= */
+const BACKFILL = { projectStart: '2026-08-17', sprints: [2, 3, 4, 5], by: 'Nhập bù (nhóm xác nhận)' };
+
+function nhapBuTienDo() {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    const old = readSettings_();
+    writeSetting_('projectStart', BACKFILL.projectStart);
+    writeSetting_('activeSprint', 5);
+    const st = { activeSprint: 5, projectStart: BACKFILL.projectStart };
+    log_(BACKFILL.by, 'Đổi lịch dự án', '', 'Sprint ' + old.activeSprint + ', bắt đầu ' + old.projectStart,
+      'Sprint 5, bắt đầu ' + BACKFILL.projectStart, 'Chỉnh lịch khớp báo cáo: Sprint 1 từ 17/08/2026, Sprint 5 kết thúc 25/10/2026');
+    const fmt = d => Utilities.formatDate(d, 'UTC', 'dd/MM/yyyy');
+    // 1. Task của Sprint 2–5 → Hoàn thành
+    const tasks = readTasks_();
+    BACKFILL.sprints.forEach(n => {
+      const list = tasks.filter(t => t.sprint === n);
+      let changed = 0;
+      list.forEach(t => {
+        if (t.status === 'done' && t.done >= t.est) return;
+        t.status = 'done'; t.done = t.est; t.doneBefore = null; t.reviewer = BACKFILL.by; t.reviewedAt = nowText_();
+        saveTaskRow_(t, BACKFILL.by, st); changed++;
+      });
+      log_(BACKFILL.by, 'Nhập bù tiến độ', 'Sprint ' + n, '', 'Hoàn thành',
+        changed + '/' + list.length + ' task chuyển sang Hoàn thành. Sprint ' + n + ' (' + fmt(sprintStart_(n, st)) + ' – ' + fmt(sprintEnd_(n, st)) +
+        ') đã làm xong đúng lịch, cập nhật muộn lên Scrum Board');
+    });
+    // 2. Nghiệm thu các story của Sprint 2–5
+    const accSh = sheet_(SH.ACC), now = nowText_();
+    const usOf = {}; tasks.forEach(t => { if (BACKFILL.sprints.indexOf(t.sprint) >= 0) usOf[t.us] = true; });
+    readRows_(SH.ACC).forEach(r => {
+      const on = r['Đạt'] === true || String(r['Đạt']).toUpperCase() === 'TRUE';
+      if (usOf[String(r['Mã US'])] && !on) accSh.getRange(r._row, 5, 1, 3).setValues([[true, BACKFILL.by, now]]);
+    });
+    log_(BACKFILL.by, 'Nhập bù nghiệm thu', Object.keys(usOf).join(', '), '', 'Đạt', 'Tiêu chí chấp nhận và DoD của ' + Object.keys(usOf).length + ' User Story Sprint 2–5');
+    // 3. Burndown Sprint 2–5: chỉ ghi điểm chắc chắn (ngày 1 = tổng giờ, ngày 14 = 0); bỏ số liệu cũ ghi theo lịch sai
+    const burnSh = sheet_(SH.BURN);
+    readRows_(SH.BURN).filter(r => BACKFILL.sprints.indexOf(+r['Sprint']) >= 0).map(r => r._row).sort((a, b) => b - a).forEach(r => burnSh.deleteRow(r));
+    BACKFILL.sprints.forEach(n => {
+      const total = tasks.filter(t => t.sprint === n).reduce((a, t) => a + t.est, 0);
+      upsertBurn_(n, 1, total, BACKFILL.by, st);
+      upsertBurn_(n, 14, 0, BACKFILL.by, st);
+      log_(BACKFILL.by, 'Nhập bù Burndown', 'Sprint ' + n, '', 'Ngày 1: ' + total + ' giờ · Ngày 14: 0 giờ', 'Không ghi số liệu các ngày giữa Sprint vì không có số liệu theo ngày');
+    });
+    recomputeStories_();
+    syncReportSafe_(true);
+    console.log('Đã nhập bù Sprint 2–5. Xem sheet Log để kiểm tra.');
+  } finally { lock.releaseLock(); }
+}
+
+/* =========================================================
  *  ĐỒNG BỘ VÀO CÁC SHEET THEO MẪU FILE EXCEL ĐÃ DUYỆT
  *  (Product Backlog, Sprint Planning 1–5, Sprint Backlog, Burndown Chart, Risk Log - Issue Tracker)
  *  Các sheet này được nhập nguyên từ file Excel (File → Nhập). Script chỉ ghi vào ô dữ liệu,
@@ -732,7 +942,7 @@ const RP = {
   GUIDE: 'Hướng dẫn đọc', US: 'User Story', PB: 'Product Backlog', PLAN: 'Sprint Planning ', SB: 'Sprint Backlog',
   BD: 'Burndown Chart', RISK: 'Risk Log - Issue Tracker', RETRO: 'Sprint Retrospective',
 };
-const SB_LABEL = { todo: 'To Do', doing: 'In Progress', done: 'Done' };
+const SB_LABEL = { todo: 'To Do', doing: 'In Progress', review: 'In Progress', done: 'Done' };
 
 function hasReport_(ss) { return !!(ss.getSheetByName(RP.SB) && ss.getSheetByName(RP.PB)); }
 
@@ -762,7 +972,7 @@ function syncReport_(force) {
     if (!force && props.getProperty('RP_' + k) === h) return false;
     props.setProperty('RP_' + k, h); return true;
   };
-  const taskKey = sorted.map(t => [t.id, t.sprint, t.us, t.name, t.type, t.assignee, t.est, t.done, t.status, t.note]);
+  const taskKey = sorted.map(t => [t.id, t.sprint, t.us, t.name, t.type, t.assignee, t.est, t.done, t.status, t.note, t.reviewer]);
   const usSh = ss.getSheetByName(RP.US);
   const usRow = {};
   if (usSh) usSh.getDataRange().getValues().forEach((r, i) => { const id = String(r[3]).trim(); if (/^US-\d+$/.test(id)) usRow[id] = i + 1; });
@@ -881,7 +1091,8 @@ function syncSprintBacklog_(sh, n, list, smap, sep) {
     g.tasks.forEach((t, k) => {
       const r = top + rows.length;
       rows.push([rows.length ? '' : 'Sprint ' + n, k ? '' : g.us, k ? '' : s.title, t.id, t.name, t.type, t.assignee, t.est, t.done,
-        '=MAX(0,H' + r + '-I' + r + ')', SB_LABEL[t.status] || 'To Do', t.note]);
+        '=MAX(0,H' + r + '-I' + r + ')', SB_LABEL[t.status] || 'To Do',
+        [t.note, t.status === 'review' ? 'Chờ duyệt' : '', t.status === 'done' && t.reviewer ? 'Duyệt: ' + t.reviewer : ''].filter(Boolean).join(' · ')]);
     });
     merges.push([start, 2, g.tasks.length], [start, 3, g.tasks.length]);
   });

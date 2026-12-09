@@ -56,12 +56,23 @@ Trong Google Sheets: menu **Scrum Board → Đặt / đổi PIN cho một thành
 ### Bật Trợ lý AI (không bắt buộc)
 Lấy khóa miễn phí ở aistudio.google.com → Apps Script → ⚙ Project Settings → Script Properties → thêm `GEMINI_API_KEY`. Khóa nằm phía Google, không lộ ra web. Mỗi người tối đa 20 lần / 10 phút.
 
+## Duyệt task (không ai tự bấm Hoàn thành)
+1. Người làm kéo task sang **Chờ duyệt** (hoặc chọn *Gửi duyệt…*) và nộp minh chứng: **file trong repo GitHub + tên class/hàm/component**. Task Lập trình bắt buộc có code; task khác có thể là file hoặc link tài liệu.
+2. Apps Script tải file từ `raw.githubusercontent.com` (repo/nhánh trong sheet **Cài đặt**: `githubRepo`, `githubBranch`) và kiểm tra class/hàm có thật. Không có → không cho gửi.
+3. Một thành viên **khác** mở tab **Duyệt task**, xem code trên GitHub rồi **Duyệt** (hệ thống kiểm tra GitHub lần nữa) hoặc **Trả lại** kèm lý do. Người làm không tự duyệt được, kể cả nhóm trưởng.
+4. Task cuối của User Story: người duyệt phải tích đủ tiêu chí chấp nhận + DoD. Người còn task chưa xong trong story không tự nghiệm thu được.
+5. Sheet Tasks lưu cột **Minh chứng, Người duyệt, Duyệt lúc, Phản hồi duyệt**; mọi bước ghi vào Log.
+
+Repo riêng tư: thêm Script Property `GITHUB_TOKEN` (token chỉ quyền đọc) để script đọc được code.
+
 ## Phân quyền
 
 | Thao tác | Ai được làm |
 |---|---|
 | Xem mọi thứ | Bất kỳ ai có link (không cần đăng nhập) |
-| Đổi trạng thái, nhập giờ của task | Người được giao task **hoặc** nhóm trưởng |
+| Đổi trạng thái (Chưa làm / Đang làm), nhập giờ | Người được giao task **hoặc** nhóm trưởng |
+| Gửi duyệt (kèm minh chứng GitHub) | Chỉ người được giao task |
+| Duyệt → Hoàn thành / Trả lại | Thành viên **khác** người làm |
 | Hoàn thành task cuối của một User Story | Như trên, **và** đã tích đủ tiêu chí chấp nhận + DoD, không còn lỗi mức Cao đang mở |
 | Tích nghiệm thu | Nhóm trưởng, hoặc thành viên có task trong story đó |
 | Ghi lỗi mới | Mọi thành viên đã đăng nhập |

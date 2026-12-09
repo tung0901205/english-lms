@@ -9,7 +9,7 @@ env.api.setup();
 const PIN = {};
 env.logs.find(l => l.includes('PIN MỚI')).split('\n').slice(1).forEach(l => { const m = l.match(/^(.+?) \(.+\): (\d{4})$/); PIN[m[1]] = m[2]; });
 let posts = 0;
-const WEB = path.join(__dirname, '..');
+const WEB = fs.existsSync(path.join(__dirname, '..', 'index.html')) ? path.join(__dirname, '..') : path.join(__dirname, '..', 'web');
 const server = http.createServer((req, res) => {
   if (req.url.startsWith('/api')) {
     if (req.method === 'POST') {
@@ -39,9 +39,11 @@ const server = http.createServer((req, res) => {
     if (!note.includes('chỉ đọc')) throw new Error(note);
     await p.screenshot({ path: __dirname + '/shot_overview.png' });
   });
-  await step('chưa đăng nhập: đổi trạng thái thì mở hộp đăng nhập', async () => {
+  await step('chưa đăng nhập: gửi duyệt thì mở hộp đăng nhập; không có lựa chọn Hoàn thành', async () => {
     await p.click('[data-tab="tasks"]');
-    await p.selectOption('select[data-status="T024"]', 'done');
+    const opts = await p.$$eval('select[data-status="T024"] option', os => os.map(o => o.value));
+    if (opts.includes('done')) throw new Error('không được có lựa chọn Hoàn thành: ' + opts);
+    await p.selectOption('select[data-status="T024"]', 'review');
     await p.waitForSelector('#lgPin');
   });
   await step('sai PIN báo lỗi trong hộp', async () => {
@@ -49,24 +51,37 @@ const server = http.createServer((req, res) => {
     await p.fill('#lgPin', '0000'); await p.click('#lgGo');
     await p.waitForFunction(() => document.querySelector('#lgErr').textContent.includes('Sai PIN'));
   });
-  await step('đúng PIN thì đăng nhập, thao tác đang chờ chạy tiếp', async () => {
+  await step('đúng PIN → mở hộp Gửi duyệt (nộp minh chứng)', async () => {
     await p.fill('#lgPin', PIN['Nguyễn Thế Vinh']); await p.click('#lgGo');
     await p.waitForFunction(() => document.querySelector('#btnLogin').textContent.includes('Nguyễn Thế Vinh'));
-    // T024 là task cuối của US-09 (T023 đã xong) => phải mở hộp nghiệm thu
-    await p.waitForSelector('#accBox');
-    if (!(await p.isDisabled('#accOk'))) throw new Error('nút xác nhận phải khóa khi chưa tích');
+    await p.waitForSelector('#evBox');
   });
-  await step('tích đủ tiêu chí rồi xác nhận: Sheets ghi Hoàn thành', async () => {
-    const n = await p.locator('#accBox input[type=checkbox]').count();
-    for (let i = 0; i < n; i++) { await p.locator('#accBox input[type=checkbox]').nth(i).check(); await p.waitForTimeout(80); }
-    await p.waitForFunction(() => !document.querySelector('#accOk').disabled);
-    await p.screenshot({ path: __dirname + '/shot_acceptance.png' });
-    await p.click('#accOk');
-    await p.waitForFunction(() => { const s = document.querySelector('select[data-status="T024"]'); return s && s.value === 'done'; });
+  await step('minh chứng sai (file không có trên GitHub) bị từ chối, hộp vẫn mở', async () => {
+    await p.click('#evAddCode');
+    await p.fill('[data-ev="0:link"]', 'https://docs.google.com/document/d/bien-ban-test');
+    await p.fill('[data-ev="0:desc"]', 'Biên bản kiểm thử US-09');
+    await p.fill('[data-ev="1:path"]', 'server/tests/khong-co.test.ts');
+    await p.click('#evSend');
+    await p.waitForFunction(() => [...document.querySelectorAll('.toast, [role=status], [role=alert]')].some(x => x.textContent.includes('Không có file')) || document.body.textContent.includes('Không có file'));
+    if (!(await p.$('#evBox'))) throw new Error('hộp gửi duyệt phải còn mở');
+  });
+  await step('minh chứng đúng → Chờ duyệt, Sheets ghi minh chứng', async () => {
+    await p.fill('[data-ev="1:path"]', 'server/tests/category.test.ts');
+    await p.screenshot({ path: __dirname + '/shot_submit.png' });
+    await p.click('#evSend');
+    await p.waitForFunction(() => !document.querySelector('#evBox'));
+    await p.waitForFunction(() => { const s = document.querySelector('select[data-status="T024"]'); return s && s.value === 'review'; });
     const row = env.sheets.find(s => s.name === 'Tasks').data.find(r => r[0] === 'T024');
-    if (row[8] !== 'Hoàn thành' || row[15] !== 'Nguyễn Thế Vinh') throw new Error(JSON.stringify(row));
-    const acc = env.sheets.find(s => s.name === 'Nghiệm thu').data.filter(r => r[0] === 'US-09');
-    if (!acc.every(r => r[4] === true && r[5] === 'Nguyễn Thế Vinh')) throw new Error('nghiệm thu chưa lưu');
+    if (row[8] !== 'Chờ duyệt' || !String(row[17]).includes('category.test.ts')) throw new Error(JSON.stringify(row));
+  });
+  await step('người làm không tự duyệt được (tab Duyệt chỉ có nút Xem)', async () => {
+    await p.click('[data-tab="review"]');
+    const btn = await p.textContent('[data-rv="T024"]');
+    if (btn.trim() !== 'Xem') throw new Error(btn);
+    await p.click('[data-rv="T024"]');
+    if (await p.$('#rvOk')) throw new Error('không được có nút Duyệt');
+    await p.click('[data-close]');
+    await p.click('[data-tab="tasks"]');
   });
   await step('task của người khác bị khóa (select disabled)', async () => {
     if (!(await p.isDisabled('select[data-status="T021"]'))) throw new Error('T021 của Tùng phải bị khóa với Vinh');
@@ -95,7 +110,7 @@ const server = http.createServer((req, res) => {
     await p.click('[data-tab="log"]');
     await p.selectOption('#lgWho', 'Nguyễn Thế Vinh');
     const t = await p.textContent('#p-log');
-    for (const w of ['Đổi trạng thái', 'Tích nghiệm thu', 'Cập nhật giờ', 'Ghi nhận lỗi', 'T024']) if (!t.includes(w)) throw new Error('thiếu ' + w);
+    for (const w of ['Gửi duyệt', 'Cập nhật giờ', 'Ghi nhận lỗi', 'T024']) if (!t.includes(w)) throw new Error('thiếu ' + w);
     await p.screenshot({ path: __dirname + '/shot_log.png' });
   });
   await step('thành viên không đổi được lịch dự án', async () => {
@@ -111,6 +126,26 @@ const server = http.createServer((req, res) => {
     await p.waitForFunction(() => !document.querySelector('#mdl'));
     const set = env.sheets.find(s => s.name === 'Cài đặt').data;
     if (String(set[1][1]) !== '2') throw new Error(JSON.stringify(set));
+  });
+  await step('thành viên khác (Tùng) duyệt T024: task cuối story → tích nghiệm thu → Hoàn thành', async () => {
+    await p.click('[data-tab="review"]');
+    await p.waitForSelector('[data-rv="T024"]');
+    if ((await p.textContent('#rvCnt')).trim() !== '1') throw new Error('badge chờ duyệt');
+    await p.click('[data-rv="T024"]');
+    await p.waitForSelector('#rvOk');
+    await p.screenshot({ path: __dirname + '/shot_review.png' });
+    await p.click('#rvOk');
+    await p.waitForSelector('#accBox');
+    const n = await p.locator('#accBox input[type=checkbox]').count();
+    for (let i = 0; i < n; i++) { await p.locator('#accBox input[type=checkbox]').nth(i).check(); await p.waitForTimeout(80); }
+    await p.waitForFunction(() => !document.querySelector('#accOk').disabled);
+    await p.click('#accOk');
+    await p.waitForFunction(() => document.querySelector('#p-review').textContent.includes('Không có task nào đang chờ duyệt'));
+    const row = env.sheets.find(s => s.name === 'Tasks').data.find(r => r[0] === 'T024');
+    if (row[8] !== 'Hoàn thành' || row[18] !== 'Nguyễn Văn Tùng') throw new Error(JSON.stringify(row));
+    const acc = env.sheets.find(s => s.name === 'Nghiệm thu').data.filter(r => r[0] === 'US-09');
+    if (!acc.every(r => r[4] === true && r[5] === 'Nguyễn Văn Tùng')) throw new Error('nghiệm thu chưa lưu');
+    await p.screenshot({ path: __dirname + '/shot_review_done.png' });
   });
   await step('Burndown, Tổng quan vẽ được với dữ liệu Sheets', async () => {
     await p.click('[data-tab="overview"]');

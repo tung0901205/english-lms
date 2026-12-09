@@ -127,3 +127,32 @@ t('Chạy lại setup không làm hỏng các sheet đã có', () => {
 });
 
 console.log(`\n${ok} nhóm kiểm thử sheet theo mẫu Excel đều đạt.`);
+
+// ---- Nhập bù Sprint 2–5 ----
+env.api.nhapBuTienDo();
+{
+  const d = env.get().data;
+  assert.strictEqual(d.settings.projectStart, '2026-08-17');
+  assert.strictEqual(d.settings.activeSprint, 5);
+  [2, 3, 4, 5].forEach(n => {
+    assert(d.tasks.filter(x => x.sprint === n).every(x => x.status === 'done' && x.done === x.est), 'Sprint ' + n + ' xong hết');
+    const total = d.tasks.filter(x => x.sprint === n).reduce((a, x) => a + x.est, 0);
+    assert.deepStrictEqual(d.burndown[n], { 1: total, 14: 0 }, 'Burndown Sprint ' + n);
+  });
+  assert.strictEqual(d.burndown[1][1], 136, 'Sprint 1 giữ nguyên');
+  const nb = d.log.filter(l => l.by.startsWith('Nhập bù'));
+  assert(nb.length >= 10 && nb.some(l => l.detail.includes('25/10/2026')));
+  const sb = S('Sprint Backlog');
+  assert(String(sb.cell(4, 1)).includes('Sprint 5'));
+  assert(col(sb, 11).filter(x => x === 'Done').length === 12);
+  const pb = S('Product Backlog');
+  assert.strictEqual(pb.cell(rowOf(pb, 4, 'US-30'), 13), 'Hoàn thành');
+  const bd = S('Burndown Chart'); const h = rowOf(bd, 1, 'Sprint 5');
+  assert.strictEqual(bd.cell(h, 5), d.burndown[5][1]); assert.strictEqual(bd.cell(h + 13, 5), 0); assert.strictEqual(bd.cell(h + 6, 5), '');
+  const story = env.sheets.find(x => x.getName() === 'Trạng thái Story').data.find(r => r[0] === 'US-30');
+  assert.strictEqual(story[13], 'Hoàn thành');
+  env.api.nhapBuTienDo();
+  assert.deepStrictEqual(env.get().data.burndown[3], d.burndown[3], 'chạy lại không nhân đôi');
+  noErr();
+  console.log('✓ nhập bù Sprint 2–5: task, nghiệm thu, Burndown, sheet báo cáo, Log');
+}
