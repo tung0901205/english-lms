@@ -1,13 +1,18 @@
 "use client";
-import React, { FC } from "react";
-
-// Sprint 1: banner tĩnh. Nội dung banner chỉnh từ trang quản trị (layout API) sẽ làm ở Sprint sau.
-const data: any = null;
+import { useGetHeroDataQuery } from "@/redux/features/layout/layoutApi";
+import React, { FC, useState } from "react";
+import { BiSearch } from "react-icons/bi";
+import Loader from "../Loader/Loader";
+import { useRouter } from "next/navigation";
 
 const Hero: FC = () => {
+  const { data, isLoading } = useGetHeroDataQuery("Banner", {});
+  const [search, setSearch] = useState("");
+  const router = useRouter();
+
   return (
     <>
-      {(
+      {isLoading ? <Loader /> : (
         <div className="relative w-full min-h-[90vh] flex items-center bg-white dark:bg-[#050505] overflow-hidden pt-10 sm:pt-20">
           
           <div className="absolute inset-0 bg-[linear-gradient(to_right,#80808012_1px,transparent_1px),linear-gradient(to_bottom,#80808012_1px,transparent_1px)] bg-[size:4rem_4rem] [mask-image:radial-gradient(ellipse_60%_50%_at_50%_0%,#000_70%,transparent_100%)] pointer-events-none" />
@@ -31,6 +36,23 @@ const Hero: FC = () => {
               <p className="text-base sm:text-lg md:text-xl text-neutral-600 dark:text-neutral-400 font-light leading-relaxed max-w-xl">
                 {data?.layout?.banner?.subTitle || "Tinh gọn, thực chiến và mạnh mẽ. Hệ thống được thiết kế triệt tiêu xao nhãng để bạn bứt tốc."}
               </p>
+
+              <div className="relative max-w-lg group">
+                <div className="absolute -inset-1 bg-gradient-to-r from-blue-600 to-emerald-600 rounded-xl blur opacity-20 group-hover:opacity-40 transition duration-500" />
+                <div className="relative flex flex-col sm:flex-row items-center gap-2 sm:gap-0 bg-white dark:bg-[#0A0A0A] sm:border border-black/10 dark:border-white/10 rounded-xl sm:p-2 sm:h-16">
+                  <input
+                    type="text"
+                    placeholder="Tìm kiếm khoá học IELTS..."
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                    onKeyDown={(e) => e.key === 'Enter' && search && router.push(`/courses?title=${search}`)}
+                    className="w-full sm:flex-1 bg-white dark:bg-[#0A0A0A] sm:bg-transparent border border-black/10 dark:border-white/10 sm:border-none rounded-xl sm:rounded-none outline-none p-4 text-black dark:text-white font-medium h-14 sm:h-auto"
+                  />
+                  <button onClick={() => search && router.push(`/courses?title=${search}`)} className="w-full sm:w-auto h-14 sm:h-full px-6 bg-black dark:bg-white text-white dark:text-black font-bold text-sm tracking-wider uppercase rounded-xl sm:rounded-lg sm:hover:scale-95 transition-transform">
+                    Tìm kiếm
+                  </button>
+                </div>
+              </div>
 
               <div className="flex flex-col sm:flex-row sm:items-center gap-4 sm:gap-6 pt-4 border-t border-black/5 dark:border-white/5">
                 <div className="flex -space-x-3">
