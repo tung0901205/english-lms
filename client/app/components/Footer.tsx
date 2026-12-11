@@ -14,8 +14,9 @@ const Footer = () => {
           <div className="md:col-span-2 space-y-4">
             <h3 className="text-[10px] font-bold tracking-widest uppercase text-neutral-900 dark:text-neutral-100">Hệ sinh thái</h3>
             <ul className="space-y-3">
-              <li><Link href="/" className="text-sm text-neutral-500 hover:text-black dark:hover:text-white transition-colors">Trang chủ</Link></li>
-              <li><Link href="/profile" className="text-sm text-neutral-500 hover:text-black dark:hover:text-white transition-colors">Hồ sơ cá nhân</Link></li>
+              <li><Link href="/courses" className="text-sm text-neutral-500 hover:text-black dark:hover:text-white transition-colors">Khóa học</Link></li>
+              <li><Link href="/about" className="text-sm text-neutral-500 hover:text-black dark:hover:text-white transition-colors">Về chúng tôi</Link></li>
+              <li><Link href="/policy" className="text-sm text-neutral-500 hover:text-black dark:hover:text-white transition-colors">Chính sách</Link></li>
             </ul>
           </div>
 
