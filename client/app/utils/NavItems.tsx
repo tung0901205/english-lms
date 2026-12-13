@@ -3,7 +3,9 @@ import React, { FC } from "react";
 
 export const navItemsData = [
   { name: "Trang chủ", url: "/" },
-  // Khóa học, Về chúng tôi, FAQ: bổ sung ở các Sprint sau
+  { name: "Khóa học", url: "/courses" },
+  { name: "Về chúng tôi", url: "/about" },
+  { name: "FAQ", url: "/faq" },
 ];
 
 interface Props { activeItem: number; isMobile: boolean; }
