@@ -26,6 +26,36 @@ export const userApi = apiSlice.injectEndpoints({
         credentials: 'include',
       }),
     }),
+    getAllUsers: builder.query({
+      query: () => ({
+        url: "get-users",
+        method: "GET",
+        credentials: "include",
+      }),
+    }),
+    updateUserRole: builder.mutation({
+      query: ({ id, role }) => ({
+        url: "update-user",
+        method: "PUT",
+        body: { id, role },
+        credentials: "include",
+      }),
+    }),
+    deleteUser: builder.mutation({
+      query: (id) => ({
+        url: `delete-user/${id}`,
+        method: "DELETE",
+        credentials: "include",
+      }),
+    }),
+    lockUnlockUser: builder.mutation({
+      query: ({ id, reason }) => ({
+        url: "lock-user",
+        method: "PUT",
+        body: { id, reason },
+        credentials: "include",
+      }),
+    }),
     forgotPassword: builder.mutation({
       query: ({ email }) => ({
         url: "forgot-password",
@@ -47,6 +77,10 @@ export const {
   useUpdateAvatarMutation, 
   useEditProfileMutation, 
   useUpdatePasswordMutation, 
+  useGetAllUsersQuery, 
+  useUpdateUserRoleMutation, 
+  useDeleteUserMutation,
+  useLockUnlockUserMutation,
   useForgotPasswordMutation,
   useResetPasswordMutation
 } = userApi;
