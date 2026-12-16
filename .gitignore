@@ -21,5 +21,9 @@ code_moi.md
 code-moi.md
 gop_code.py
 tach_code.py
-cap_nhat_code.pyclient/.env.local
+cap_nhat_code.py
+client/.env.local
 *.tsbuildinfo
+
+# Thư mục sao lưu cơ sở dữ liệu cục bộ ở gốc dự án (T067)
+/backup/
