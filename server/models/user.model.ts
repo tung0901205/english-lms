@@ -5,6 +5,11 @@ import jwt from 'jsonwebtoken'
 
 const emailRegexPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+interface ICourseProgress {
+    courseId: string;
+    completedVideos: string[];
+}
+
 export interface IUser extends Document {
     name: string;
     email: string;
@@ -16,6 +21,8 @@ export interface IUser extends Document {
     role: string;
     isVerified: boolean;
     isLocked: boolean;
+    courses: Array<{courseId: string}>;
+    courseProgress: ICourseProgress[];
     comparePassword: (password: string) => Promise<boolean>;
     SignAccessToken: () => string;
     SignRefreshToken: () => string;
@@ -58,6 +65,17 @@ const userSchema: Schema<IUser> = new mongoose.Schema({
         type: Boolean,
         default: false,
     },
+    courses: [
+        {
+            courseId: String,
+        }
+    ],
+    courseProgress: [
+        {
+            courseId: String,
+            completedVideos: [String],
+        }
+    ],
 }, { timestamps: true });
 
 // FIX LỖI "next is not a function": 
